@@ -2,6 +2,11 @@
 
 All notable changes to this project are documented here (Keep a Changelog style).
 
+## [3.2.0] - 2026-12-06
+
+- Install email-monitor from its own Claude Code marketplace. English and Chinese inbox requests use the same skill description across the plugin listings.
+- Compare Gmail monitoring and reply workflows with three alternatives in either README, including the runtime requirements and a reproducible offline classification result.
+
 ## [3.1.2] - 2026-12-04
 
 ### Fixed
