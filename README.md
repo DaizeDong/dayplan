@@ -16,7 +16,7 @@ Monitor Gmail with Claude Code, get Discord alerts for important new mail, and d
 
 ## How It Works
 
-If you watch several Gmail inboxes, the scheduled task checks each one every five minutes over IMAP
+The scheduled task checks each configured Gmail inbox every five minutes over IMAP
 without marking messages as read. When a message meets your alert rules, the configured Discord
 relay delivers a short summary with recognized addresses and links removed. When you want to reply,
 ask Claude to prepare a Gmail draft in your chosen language with your signature. You review and send it.
