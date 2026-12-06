@@ -1,7 +1,7 @@
 {
   "name": "email-monitor",
   "version": "3.1.2",
-  "description": "Unattended Gmail triage: incremental read-only IMAP watch, importance classification, redacted alerts, optional topic labels and task tracking, review-only reply drafts.",
+  "description": "Monitors Gmail for important new mail, alerts you on Discord and helps draft replies for review. Use for “watch my inbox” or “有重要邮件就提醒我，帮我起草回复”。",
   "author": {
     "name": "DaizeDong"
   },

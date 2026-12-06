@@ -1,6 +1,6 @@
 ---
 name: email-monitor
-description: "Auto-monitor Gmail: classify new mail by importance, alert important ones, label mail by topic, draft concise replies, track tasks, daily summary."
+description: "Monitors Gmail for important new mail, alerts you on Discord and helps draft replies for review. Use for “watch my inbox” or “有重要邮件就提醒我，帮我起草回复”。"
 ---
 
 # email-monitor, a thin orchestration skill for your inbox

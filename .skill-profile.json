@@ -2,6 +2,9 @@
   "schema_version": 1,
   "creator_language": "zh-CN",
   "selected": {
+    "alternatives.json": {
+      "why": "readers compare Gmail triage workflows and reply handling"
+    },
     "ROADMAP.md": {
       "why": "committed public work"
     },
