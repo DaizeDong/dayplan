@@ -23,8 +23,8 @@ def find_all_mail(M):
     for ln in lines:
         if b"\\All" in ln:
             parts = ln.split(b'"')
-            if len(parts) >= 2: return parts[-2].decode("latin-1")
-    return "[Gmail]/All Mail"
+            if len(parts) >= 2: return '"%s"' % parts[-2].decode("latin-1")   # quoted: an English name has a space
+    return '"[Gmail]/All Mail"'
 
 def imap_quote(label):
     return '("' + label.replace('\\','\\\\').replace('"','\\"') + '")'
