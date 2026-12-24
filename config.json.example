@@ -1,0 +1,92 @@
+{
+ "runner": [
+  {
+   "use": "codex"
+  },
+  {
+   "use": "claude",
+   "model": "opus"
+  }
+ ],
+ "day_start": 4,
+ "data_dir": "~/Documents/dayplan",
+ "sources": [
+  {
+   "id": "tg",
+   "use": "telegram",
+   "title": "Telegram",
+   "python": "~/tools/telethon-venv/Scripts/python.exe",
+   "session": "~/tools/telegram/me.session",
+   "api_id": "env:TELEGRAM_API_ID",
+   "api_hash": "env:TELEGRAM_API_HASH",
+   "keep": [
+    1000000003
+   ]
+  },
+  {
+   "id": "mail-home",
+   "use": "gmail",
+   "title": "Mail home",
+   "user": "user1@example.com",
+   "password": "file:~/secrets/gmail-app-password.txt",
+   "noise": "(?i)verification code|newsletter|unsubscribe"
+  },
+  {
+   "id": "todo",
+   "use": "reminders_github",
+   "title": "Reminders, due within seven days",
+   "account": "example-user",
+   "path": "repos/example-user/reminders/contents/export/items.jsonl",
+   "skip": "(?i)^promo:"
+  },
+  {
+   "id": "mstodo",
+   "use": "mstodo",
+   "title": "Microsoft To Do",
+   "db_root": "~/AppData/Local/Packages/Microsoft.Todos_8wekyb3d8bbwe/LocalState/AccountsRoot",
+   "skip_lists": [
+    "Archive%"
+   ]
+  },
+  {
+   "id": "github",
+   "use": "github_notifications",
+   "title": "GitHub",
+   "accounts": [
+    "example-user"
+   ]
+  },
+  {
+   "id": "phone-EXAMPLE123",
+   "use": "android_phone",
+   "title": "Phone",
+   "serial": "EXAMPLE123",
+   "adb": "~/AppData/Local/Android/platform-tools/adb.exe"
+  },
+  {
+   "id": "sleep",
+   "use": "health_connect",
+   "title": "Sleep",
+   "path": [
+    "~/OneDrive"
+   ]
+  },
+  {
+   "id": "notes",
+   "use": "folder",
+   "title": "Notes",
+   "path": "~/Documents/notes"
+  },
+  {
+   "id": "acme-chat",
+   "use": "command",
+   "title": "Acme chat",
+   "argv": [
+    "python",
+    "examples/programs/acme_chat.py"
+   ],
+   "export": "examples/programs/chat.jsonl",
+   "me": "lin"
+  }
+ ]
+}

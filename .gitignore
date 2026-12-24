@@ -1,0 +1,20 @@
+__pycache__/
+*.pyc
+.env
+*.sqlite3
+*.log
+build/
+scratchpad/
+
+# A person's folder never belongs here: config, keys, run state.
+config.json
+!profiles/demo/config.json
+collect.json
+problems.json
+sync.json
+state.json
+sync.lock
+news.md
+inbox/
+*.dpapi
+*.key

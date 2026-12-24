@@ -1,0 +1,5 @@
+{
+ "data_dir": "data",
+ "runner": {"use": "codex"},
+ "sources": [{"id": "notes", "use": "folder", "title": "聊天和邮件（演示）", "path": "notes"}]
+}

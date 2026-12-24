@@ -1,0 +1,166 @@
+# Plug-in Contracts
+
+dayplan has three places where something of your own attaches. Each is a list in your `config.json`, each entry names a plug-in, and a plug-in is either one Python file or any program that speaks JSON. Nothing about a person is in this repository: what a plug-in needs comes from its entry in that person's `config.json`.
+
+| Kind | What it does | Lives in | Chosen by |
+|---|---|---|---|
+| Source | Reads one place where plans show up and returns what is new | `sources/<name>.py` | `"sources": [{"use": "<name>", ...}]` |
+| Runner | Sends one prompt to a language model and returns the answer | `runners/<name>.py` | `"runner": {"use": "<name>", ...}` or a list |
+| Program | A source or a runner written in any language, or an outside tool such as a database decryptor | anywhere | `"use": "command", "argv": [...]` |
+
+This is contract version 1. A change that breaks a plug-in written against it raises the version and is listed in `CHANGELOG.md`.
+
+## Discovery Order
+
+For a name `x` of kind `sources` or `runners`, the first file that exists wins:
+
+1. `<your folder>/sources/x.py` (or `runners/x.py`). Your folder is `--home`, else `DAYPLAN_HOME`, else `DAYPLAN_CONFIG`, else a folder named `dayplan-config` beside this repository.
+2. `sources/x.py` (or `runners/x.py`) in this repository.
+
+So a private plug-in never has to be added to this repository, and a private file with the same name replaces a shared one. Files whose name starts with `_` are helpers and are not listed.
+
+`python dayplan.py --home <your folder> doctor` lists every source that is connected, every source that exists but is not connected, and the runners that can be named.
+
+## Source Contract: Python
+
+One file. Three names and one function.
+
+| Name | Required | Meaning |
+|---|---|---|
+| `TITLE` | yes | Heading over this source's text |
+| `NEEDS` | yes | What the person must set up or log in to. Shown by `doctor` |
+| `EVERY` | no | Least seconds between two reads, for a service that minds being read often |
+| `collect(since, cfg, ctx)` | yes | Returns what is new |
+
+Arguments of `collect`:
+
+| Argument | Meaning |
+|---|---|
+| `since` | Unix time of the last successful read. On the first read, two days ago |
+| `cfg` | This source's entry in `config.json`, as a dict |
+| `ctx` | Helpers, see below |
+
+Return value:
+
+| Return | Meaning |
+|---|---|
+| `''` | Nothing new |
+| `text` | Plain text. The mark becomes the time the run started |
+| `(text, mark)` | Text, and the unix time the source read up to. Use this when the source knows how far it got |
+| `('', mark)` | Nothing new, but read up to `mark` |
+
+Errors:
+
+| Raise | Meaning | What the caller does |
+|---|---|---|
+| `RuntimeError('one sentence')` | The person has to do something first: log in again, plug in the phone | Shows the sentence in `doctor` and once in the next judgment. The mark stays, so nothing is skipped |
+| anything else | The source is broken | Same, with the first 200 characters of the error |
+
+`ctx` gives a source what it may use:
+
+| Member | Use |
+|---|---|
+| `ctx.home` | The person's folder, a `pathlib.Path`. Keep keys and caches here |
+| `ctx.mask(text, cap=200)` | Hides passwords, codes and card numbers, shortens links to their host, cuts to `cap` |
+| `ctx.chat_text(rows)` | Turns chat rows into text. A row is `(kind, chat, unix time, mine, who, text)` with kind `dm`, `group` or `room` |
+| `ctx.secret(ref)` | A password or token from `env:NAME`, `file:path`, a vault reference, or the value itself |
+| `ctx.tmp(prefix)` | A fresh temporary folder. The source deletes it |
+
+Rules a source keeps:
+
+- Read only. A source never sends, marks as read, or changes anything in the place it reads.
+- Text only. No attachments, no pictures. Lines from other people go through `ctx.mask`.
+- Run in parallel with the others. Do not share state with another source.
+
+The smallest working source is `sources/folder.py`. A commented one against a made up help desk is `examples/sources/acme_tickets.py`.
+
+## Source Contract: Any Program
+
+Use this when the reader is not Python, or when it depends on a tool that only exists on your machine, such as a decryptor for a chat program's local database. The program is started once per read.
+
+Entry in `config.json`:
+
+```json
+{"id": "acme-chat", "use": "command", "title": "Acme chat",
+ "argv": ["python", "examples/programs/acme_chat.py"], "timeout": 120,
+ "export": "examples/programs/chat.jsonl", "me": "lin"}
+```
+
+`argv` is the command. `{home}` inside it becomes the person's folder. Every other field is yours and is passed through.
+
+Standard input, one JSON object:
+
+| Field | Meaning |
+|---|---|
+| `schema` | `1` |
+| `kind` | `"source"` |
+| `since` | Unix time of the last successful read |
+| `home` | The person's folder |
+| `config` | The whole entry from `config.json` |
+
+Standard output, one JSON object:
+
+| Field | Required | Meaning |
+|---|---|---|
+| `schema` | yes | `1` |
+| `ok` | yes | `true` when the read worked |
+| `text` | no | Plain text, masked by the caller |
+| `rows` | no | Chat rows `[kind, chat, unix time, mine, who, text]`, turned into text and masked by the caller |
+| `mark` | no | Unix time read up to |
+| `need` | when `ok` is false | One sentence telling the person what to do |
+
+Exit codes:
+
+| Code | Meaning |
+|---|---|
+| 0 | Answered. `ok` says whether there is something to read |
+| 1 | The person has to act. `need` says what |
+| 2 | Broken. Anything on standard error is shown, shortened |
+
+A reply that is not JSON, has another `schema`, or takes longer than `timeout` counts as broken. The mark stays in every failing case.
+
+A complete program is `examples/programs/acme_chat.py`.
+
+## Runner Contract
+
+One file with `TITLE`, `NEEDS` and one of two functions.
+
+| Function | Use it when | Contract |
+|---|---|---|
+| `command(cfg)` | The model is reached through a program | Returns the command as a list. The prompt arrives on standard input. The answer is what the program prints, or what it writes to the file named by `{out}` in the command. `{timeout}` becomes the limit in seconds |
+| `ask(prompt, cfg)` | Anything else, such as an HTTP call | Returns the answer as text |
+
+`cfg` is the runner's entry. `model`, `effort` and `timeout` are the customary fields; a runner may read any other.
+
+`"runner"` may be one entry or a list. A list is tried in order and the first runner that answers wins. A runner that fails, or answers nothing, is skipped and named in the error if all fail.
+
+```json
+"runner": [{"use": "llmcall"}, {"use": "claude", "model": "opus"}]
+```
+
+What a runner must not do: give the model tools. The model reads other people's chats and mail. Its only way to act is the JSON it returns, which `core/store.py` checks one operation at a time.
+
+Shipped runners: `claude` (Claude Code), `codex` (Codex CLI), `llmcall`, `command` (any program). `examples/runners/canned.py` shows `ask`.
+
+## Outside Tools
+
+A tool that a source depends on, such as a key reader or a database decryptor, is not part of dayplan. Attach it in one of two ways:
+
+- Wrap it in a program that follows "Source Contract: Any Program" and returns `rows` or `text`. The tool stays where it is, in whatever language it is written.
+- Write a private Python source in `<your folder>/sources/` that calls it. The path of the tool is a field of that source's entry.
+
+Either way the tool, its keys and its paths stay in your folder. This repository ships no reader for a chat program that keeps an encrypted local database, for that reason.
+
+## Checklist for a New Plug-in
+
+1. Put the file in `<your folder>/sources/` or `<your folder>/runners/`.
+2. Add an entry to `config.json`.
+3. `python dayplan.py --home <your folder> doctor` shows it.
+4. `python dayplan.py --home <your folder> collect --only <id> --days 2` prints what it reads and moves no mark.
+5. `python tests/test_plugins.py` still passes.
+
+## Limits
+
+- Tried on Windows only. The contracts use nothing specific to it, but the shipped sources for the phone and for Microsoft To Do do.
+- A source has no way to report progress. A slow one holds up the read until it returns or its program times out.
+- One contract version. There is no negotiation: a program that answers with another `schema` is refused.

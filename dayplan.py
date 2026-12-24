@@ -1,0 +1,167 @@
+"""Keep one person's to-do list true: read what is new in the places their plans show up, let a model judge it
+against that person's rules, and change the list.
+
+    python -X utf8 dayplan.py sync                    read every source, then judge and change the lists (the usual run)
+    python -X utf8 dayplan.py collect --days 3        only show what the sources hold; marks stay where they are
+    python -X utf8 dayplan.py collect --only gmail    one source, by its id or its kind
+    python -X utf8 dayplan.py reconcile --dry         judge what is waiting, show the operations, change nothing
+    python -X utf8 dayplan.py doctor                  which sources work, which need the person to log in or plug in
+    python -X utf8 dayplan.py news                    what changed since this was last asked (for the chat session)
+
+Everything about one person is in their own folder (--home, or DAYPLAN_HOME): config.json names the sources, the
+model and the folder of the lists. Code in this repository knows nobody. README.md has the rest; PLUGINS.md has the
+contracts for adding a source, a model runner or an outside program.
+"""
+import argparse, concurrent.futures as cf, datetime as dt, json, os, pathlib, sys, time
+
+sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
+from core import plugins, reconcile, store      # noqa: E402
+
+CAP = 120_000      # characters of evidence in one pass; more waits for the next one
+LOCK_MIN = 20
+
+
+def read(p, default):
+    try: return json.loads(p.read_text(encoding='utf-8'))
+    except (FileNotFoundError, ValueError): return default
+
+
+def write(p, data):
+    p.parent.mkdir(parents=True, exist_ok=True)
+    tmp = p.with_name(f'{p.name}.{os.getpid()}.tmp')
+    tmp.write_text(json.dumps(data, ensure_ascii=False, indent=1), encoding='utf-8'); os.replace(tmp, p)
+
+
+def collect(home, cfg, days=None, only=None):
+    """Text of everything new, one heading per source. Marks move only when days is None."""
+    ctx, marks, now = plugins.Ctx(home, cfg), read(home / 'collect.json', {}), time.time()
+    old, problems, jobs = read(home / 'problems.json', {}), {}, []
+    for s in cfg.get('sources', []):
+        if not s.get('enabled', True) or (only and s['id'] not in only and s['use'] not in only): continue
+        try: mod = plugins.load(s['use'], home)
+        except Exception as e: problems[s['id']] = f'{s.get("title", s["id"])}：{e}'; continue
+        every = s.get('every', getattr(mod, 'EVERY', 0))
+        if every:      # the try is recorded before reading: a refusal must wait as long as a success
+            if now - marks.get(s['id'] + '-tried', 0) < every: continue
+            marks[s['id'] + '-tried'] = now; write(home / 'collect.json', marks)
+        jobs.append((s, mod, now - days * 86400 if days else marks.get(s['id'], now - 2 * 86400)))
+    out = []
+    with cf.ThreadPoolExecutor(max(len(jobs), 1)) as ex:
+        runs = [(s, since, ex.submit(mod.collect, since, s, ctx)) for s, mod, since in jobs]
+    for s, since, job in runs:
+        name = s.get('title') or s['id']
+        try: r = job.result()
+        except Exception as e:
+            problems[s['id']] = f'{name}：{str(e)[:200]}'; continue      # its mark stays, so nothing is skipped
+        text, mark = r if isinstance(r, tuple) else (r, now)
+        if text and text.strip(): out.append(f'# {name}（从 {dt.datetime.fromtimestamp(since):%m-%d %H:%M} 起）\n{text.strip()}')
+        if not days: marks[s['id']] = mark
+    fresh = [v for k, v in problems.items() if old.get(k) != v]      # a problem is news once, not every half hour
+    if fresh and not days: out.append('# 读不到的信息源（要本人处理的才写进清单）\n' + '\n'.join(fresh))
+    if not days:
+        write(home / 'collect.json', marks)
+        ran = {s['id'] for s, _, _ in jobs}
+        write(home / 'problems.json', {**{k: v for k, v in old.items() if k not in ran}, **problems})
+    return '\n\n'.join(out)
+
+
+def to_inbox(home, text):
+    """Queue evidence for the model, in pieces that each fit one pass: cut between sources, then between lines."""
+    pieces, cur = [], ''
+    for sec in text.strip().split('\n\n# '):
+        sec = sec if sec.startswith('# ') or not pieces and not cur else '# ' + sec
+        while len(sec) > CAP:
+            cut = sec.rfind('\n', 0, CAP); cut = cut if cut > 0 else CAP
+            pieces.append(sec[:cut]); sec = sec[:sec.find('\n')] + '（续）\n' + sec[cut:].lstrip('\n')
+        if cur and len(cur) + len(sec) > CAP: pieces.append(cur); cur = ''
+        cur = f'{cur}\n\n{sec}'.strip()
+    if cur: pieces.append(cur)
+    (home / 'inbox').mkdir(parents=True, exist_ok=True)
+    for i, piece in enumerate(pieces):
+        (home / 'inbox' / f'{dt.datetime.now():%Y%m%d-%H%M%S}-{i:02d}.md').write_text(piece, encoding='utf-8')
+
+
+def judge(home, cfg, dry=False):
+    """Give the model what is waiting in the inbox, one piece per pass. Evidence is deleted once judged, not before."""
+    state, log = read(home / 'sync.json', {}), []
+    day = (dt.datetime.now() - dt.timedelta(hours=cfg.get('day_start', 4))).date()      # a late night belongs to the day before
+    today = str(day)
+    if not dry and state.get('archived') != today:      # first run of a day: what was ticked yesterday leaves the list
+        store.archive(cfg['data_dir'], f'{day - dt.timedelta(days=1):%m-%d}')
+        state['archived'] = today; write(home / 'sync.json', state)
+    files = sorted((home / 'inbox').glob('*.md')) if (home / 'inbox').exists() else []
+    if not files and state.get('daily') == today: return []
+    for f in (files or [None])[:8]:      # the rest waits for the next run
+        done, news, ops = reconcile.run(cfg['data_dir'], f.read_text(encoding='utf-8') if f else '', cfg.get('runner'), dry, home)
+        if dry: print(json.dumps(ops, ensure_ascii=False, indent=1)); continue
+        if f: f.unlink(missing_ok=True)
+        else: state['daily'] = today
+        state['last'] = dt.datetime.now().isoformat(timespec='seconds'); write(home / 'sync.json', state)
+        if news and any('[没执行]' not in l for l in done):
+            with open(home / 'news.md', 'a', encoding='utf-8') as n: n.write(f'- {dt.datetime.now():%m-%d %H:%M} {news}\n')
+        log += done
+    return log
+
+
+def sync(home, cfg):
+    lock = home / 'sync.lock'
+    if lock.exists() and time.time() - lock.stat().st_mtime < LOCK_MIN * 60: return print('另一次同步正在跑')
+    lock.write_text(str(os.getpid()))
+    try:
+        to_inbox(home, collect(home, cfg))
+        for line in judge(home, cfg): print(line)
+    finally: lock.unlink(missing_ok=True)
+
+
+def find_home(given=None):
+    """The person's folder: --home, DAYPLAN_HOME, DAYPLAN_CONFIG, then a `dayplan-config` folder beside this
+    repository. There is no default inside the repository or the user profile: a run must know whose lists it changes."""
+    here = pathlib.Path(__file__).resolve().parent
+    for p in (given, os.environ.get('DAYPLAN_HOME'), os.environ.get('DAYPLAN_CONFIG'), here.parent / f'{here.name}-config'):
+        if p and (given or pathlib.Path(p).expanduser().exists()): return pathlib.Path(p).expanduser()
+    sys.exit('不知道用谁的文件夹：加 --home，或设 DAYPLAN_HOME')
+
+
+def doctor(home, cfg):
+    marks, problems, used = read(home / 'collect.json', {}), read(home / 'problems.json', {}), set()
+    print('已接入：')
+    for s in cfg.get('sources', []):
+        used.add(s['use']); at = marks.get(s['id'])
+        when = f'{dt.datetime.fromtimestamp(at):%m-%d %H:%M}' if at else '还没读过'
+        state = '停用' if not s.get('enabled', True) else ('要处理：' + problems[s['id']].split('：', 1)[-1] if s['id'] in problems else '正常')
+        print(f"  {s.get('title') or s['id']}（{s['use']}）  上次读到 {when}  {state}")
+    rest = [n for n in plugins.available(home) if n not in used]
+    if rest: print('有插件但没接入：')
+    for n in rest:
+        mod = plugins.load(n, home); print(f"  {n}：{getattr(mod, 'TITLE', n)}。需要：{getattr(mod, 'NEEDS', '见文件开头')}")
+    chain = cfg.get('runner') if isinstance(cfg.get('runner'), list) else [cfg.get('runner') or {}]
+    print('模型（按顺序试）：' + '、'.join(e.get('use') or ('command' if e.get('argv') or e.get('cmd') else 'claude') for e in chain)
+          + '。可用的接法：' + '、'.join(plugins.available(home, 'runners')))
+
+
+def main():
+    ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    ap.add_argument('--home', help='the person\'s folder; else DAYPLAN_HOME, DAYPLAN_CONFIG, or a folder named dayplan-config beside this one')
+    sub = ap.add_subparsers(dest='c', required=True)
+    a = sub.add_parser('collect'); a.add_argument('--days', type=float); a.add_argument('--only', nargs='+'); a.add_argument('--keep', action='store_true', help='also put it in the inbox for the next reconcile')
+    sub.add_parser('reconcile').add_argument('--dry', action='store_true')
+    for c in ('sync', 'doctor', 'news'): sub.add_parser(c)
+    o = ap.parse_args()
+    home = find_home(o.home); cfg = read(home / 'config.json', None)
+    if cfg is None: sys.exit(f'{home} 里没有 config.json，照 config.json.example 写一份')
+    cfg['data_dir'] = str((home / pathlib.Path(cfg.get('data_dir', 'data')).expanduser()).resolve())      # a relative folder is inside home
+    if o.c == 'collect':
+        text = collect(home, cfg, o.days, o.only); print(text or '没有新内容')
+        if o.keep or not (o.days or o.only): to_inbox(home, text)
+    elif o.c == 'reconcile':
+        for line in judge(home, cfg, o.dry): print(line)
+    elif o.c == 'sync': sync(home, cfg)
+    elif o.c == 'doctor': doctor(home, cfg)
+    elif o.c == 'news':
+        f = home / 'news.md'
+        if f.exists(): print(f.read_text(encoding='utf-8').strip()); f.unlink()
+
+
+if __name__ == '__main__':
+    sys.stdout.reconfigure(encoding='utf-8'); sys.stderr.reconfigure(encoding='utf-8')
+    main()

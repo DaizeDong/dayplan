@@ -1,0 +1,66 @@
+"""Telegram: direct chats, groups the person created, plus `keep`. Read-only.
+
+telethon may live in another Python, so this file runs itself as a child with that one.
+config: python (one that has telethon), session (a logged-in .session file), api_id, api_hash (secret refs), keep [chat ids].
+"""
+import datetime as dt, json, os, pathlib, subprocess, sys, time
+
+TITLE = 'Telegram'
+NEEDS = 'a Python with telethon, a logged-in session file, API id and hash'
+
+
+def need(cfg, name):
+    p = pathlib.Path(cfg[name]).expanduser() if cfg.get(name) else None
+    if not p or not p.exists(): raise RuntimeError(f'config.json 里 Telegram 的 {name} 没写，或者那个位置不存在')
+    return p
+
+
+def collect(since, cfg, ctx):
+    python, session = need(cfg, 'python'), need(cfg, 'session')
+    # Secrets go through the child's environment, never its command line.
+    env = {**os.environ, 'TELEGRAM_API_ID': ctx.secret(cfg['api_id']), 'TELEGRAM_API_HASH': ctx.secret(cfg['api_hash'])}
+    given = json.dumps({'since': since, 'session': str(session), 'keep': cfg.get('keep', [])})
+    r = subprocess.run([str(python), '-X', 'utf8', __file__, given], env=env, capture_output=True, text=True, encoding='utf-8', timeout=100)
+    if r.returncode: raise RuntimeError(((r.stderr or r.stdout).strip().splitlines() or ['Telegram 没读到'])[-1][:160])
+    return ctx.chat_text([tuple(json.loads(x)) for x in r.stdout.split('\n') if x.strip()]), time.time()
+
+
+def child(given):
+    import asyncio
+    from telethon import TelegramClient
+    from telethon.tl.types import User
+    start = dt.datetime.fromtimestamp(int(given['since']), dt.timezone.utc)
+
+    async def main():
+        c = TelegramClient(given['session'], int(os.environ['TELEGRAM_API_ID']), os.environ['TELEGRAM_API_HASH'], receive_updates=False)
+        await c.connect()
+        if not await c.is_user_authorized(): sys.exit('Telegram 登录失效，要重新登录')
+        me, todo, sem = await c.get_me(), [], asyncio.Semaphore(4)
+        async for d in c.iter_dialogs(limit=300):
+            if d.date and d.date < start:
+                if d.pinned: continue
+                break
+            e = d.entity
+            keep = not e.bot and e.id != 777000 if isinstance(e, User) else getattr(e, 'creator', False) or e.id in given['keep']    # 777000 sends login codes
+            if keep: todo.append((d.name, e))
+
+        async def one(name, e):
+            async with sem:
+                dm = isinstance(e, User)
+                out = []
+                async for m in c.iter_messages(e, limit=300):
+                    if m.date < start: break
+                    if not (m.message or '').strip(): continue
+                    s = m.sender
+                    who = ' '.join(filter(None, (getattr(s, 'first_name', None), getattr(s, 'last_name', None)))) or name
+                    out.append(('dm' if dm else 'group', name, m.date.timestamp(), bool(m.out) or m.sender_id == me.id, who, m.message))
+                return out[::-1]
+        for rows in await asyncio.gather(*(one(*x) for x in todo)):
+            for r in rows: print(json.dumps(r, ensure_ascii=False))
+        await c.disconnect()
+    asyncio.run(asyncio.wait_for(main(), 90))
+
+
+if __name__ == '__main__':
+    sys.path.pop(0)      # this folder's file names must not shadow anything telethon imports
+    child(json.loads(sys.argv[1]))
