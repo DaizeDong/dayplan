@@ -15,6 +15,8 @@ CONFIG_EXAMPLE = '{\n "runner": [\n  {\n   "use": "codex"\n  },\n  {\n   "use": 
 
 CHAT_EXPORT = '{"time": 1893456000, "with": "Chen", "from": "Chen", "text": "Rent stays at 2400 next year. Sign the lease and send it back by the 8th."}\n{"time": 1893456300, "with": "Chen", "from": "lin", "text": "Got it, thanks."}\n{"time": 1893459600, "group": "Coffee shop", "with": "", "from": "Jay", "text": "@lin please pick up 5 kg of beans on Saturday afternoon."}\n'
 
+CALENDAR_EXPORT = '[\n  {"title": "Acme planning", "start": 1893574800, "changed": 1893456000, "with": "lin"},\n  {"title": "Acme review", "start": 1893661200, "changed": 1893459600, "with": "tang"},\n  {"title": "Acme archive", "start": 1893488400, "changed": 1893369600, "with": "lin"}\n]\n'
+
 DEMO = {
     'config.json': '{\n "data_dir": "data",\n "runner": {"use": "codex"},\n "sources": [{"id": "notes", "use": "folder", "title": "聊天和邮件（演示）", "path": "notes"}]\n}\n',
     'data/agenda.md': '# 开会要点\n',
@@ -30,7 +32,8 @@ DEMO = {
 
 
 def files():
-    out = {'config.json.example': CONFIG_EXAMPLE, 'examples/programs/chat.jsonl': CHAT_EXPORT}
+    out = {'config.json.example': CONFIG_EXAMPLE, 'examples/programs/chat.jsonl': CHAT_EXPORT,
+           'examples/programs/calendar.json': CALENDAR_EXPORT}
     out.update({f'profiles/demo/{name}': text for name, text in DEMO.items()})
     out['profiles/demo/data/rules.md'] = (ROOT / 'profiles' / 'example' / 'rules.md').read_text(encoding='utf-8')
     return out

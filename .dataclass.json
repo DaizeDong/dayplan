@@ -1,7 +1,7 @@
 {
   "_comment": [
     "TOOL: the program, its shipped plug-ins, the rule template, example plug-ins, documentation and tests.",
-    "FIXTURE: a made up profile, a made up chat export and the example config, all written by tools/make_fixtures.py.",
+    "FIXTURE: a made up profile, chat and calendar exports, and the example config, all written by tools/make_fixtures.py.",
     "DATA: one person's folder (config, keys, run state) and the lists. Never in this repository."
   ],
   "_audited": "The program writes only inside the folder given by --home, DAYPLAN_HOME or DAYPLAN_CONFIG and inside the data_dir that folder's config.json names. There is no fallback inside this repository. Run state (marks, queued evidence, news) is created in that folder and is ignored here by .gitignore. tests/run_demo.py and tests/test_plugins.py work on temporary copies.",
@@ -14,6 +14,7 @@
   "fixture": [
     "config.json.example",
     "examples/programs/chat.jsonl",
+    "examples/programs/calendar.json",
     "profiles/demo/config.json",
     "profiles/demo/data/agenda.md",
     "profiles/demo/data/agent.md",

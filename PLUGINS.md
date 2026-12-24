@@ -1,25 +1,26 @@
 # Plug-in Contracts
 
-dayplan has three places where something of your own attaches. Each is a list in your `config.json`, each entry names a plug-in, and a plug-in is either one Python file or any program that speaks JSON. Nothing about a person is in this repository: what a plug-in needs comes from its entry in that person's `config.json`.
+dayplan has four places where something of your own attaches. Sources and notifiers are lists in `config.json`. The runner is one entry or a list. Outside programs attach through the `command` adapter for one of these roles. A source or notifier program speaks JSON. A runner program reads prompt text and returns answer text. What a plug-in needs comes from its entry in that person's `config.json`.
 
 | Kind | What it does | Lives in | Chosen by |
 |---|---|---|---|
 | Source | Reads one place where plans show up and returns what is new | `sources/<name>.py` | `"sources": [{"use": "<name>", ...}]` |
 | Runner | Sends one prompt to a language model and returns the answer | `runners/<name>.py` | `"runner": {"use": "<name>", ...}` or a list |
-| Program | A source or a runner written in any language, or an outside tool such as a database decryptor | anywhere | `"use": "command", "argv": [...]` |
+| Notifier | Tells the person what changed, without a chat session | `notifiers/<name>.py` | `"notify": [{"use": "<name>", ...}]` |
+| Program | A source, a runner or a notifier written in any language, or an outside tool such as a database decryptor | anywhere | `"use": "command", "argv": [...]` |
 
 This is contract version 1. A change that breaks a plug-in written against it raises the version and is listed in `CHANGELOG.md`.
 
 ## Discovery Order
 
-For a name `x` of kind `sources` or `runners`, the first file that exists wins:
+For a name `x` of kind `sources`, `runners` or `notifiers`, the first file that exists wins:
 
-1. `<your folder>/sources/x.py` (or `runners/x.py`). Your folder is `--home`, else `DAYPLAN_HOME`, else `DAYPLAN_CONFIG`, else a folder named `dayplan-config` beside this repository.
-2. `sources/x.py` (or `runners/x.py`) in this repository.
+1. `<your folder>/sources/x.py` (or `runners/x.py`, `notifiers/x.py`). Your folder is `--home`, else `DAYPLAN_HOME`, else `DAYPLAN_CONFIG`, else a folder named `dayplan-config` beside this repository.
+2. The same path in this repository.
 
 So a private plug-in never has to be added to this repository, and a private file with the same name replaces a shared one. Files whose name starts with `_` are helpers and are not listed.
 
-`python dayplan.py --home <your folder> doctor` lists every source that is connected, every source that exists but is not connected, and the runners that can be named.
+`python dayplan.py --home "<your folder>" doctor` lists connected sources, other available sources, runners and notifiers. It reports saved source errors. It does not run the sources or test logins. Use `collect --only <id> --days 2` to try a source now.
 
 ## Source Contract: Python
 
@@ -36,7 +37,7 @@ Arguments of `collect`:
 
 | Argument | Meaning |
 |---|---|
-| `since` | Unix time of the last successful read. On the first read, two days ago |
+| `since` | Saved source mark, as Unix seconds. On the first read, two days ago. `collect --days N` overrides it with N days ago |
 | `cfg` | This source's entry in `config.json`, as a dict |
 | `ctx` | Helpers, see below |
 
@@ -86,7 +87,11 @@ Entry in `config.json`:
  "export": "examples/programs/chat.jsonl", "me": "lin"}
 ```
 
-`argv` is the command. `{home}` inside it becomes the person's folder. Every other field is yours and is passed through.
+`argv` is a list of arguments, with no shell. Keep a path with spaces in one list element. `{home}` inside an argument becomes the person's folder. There is no other expansion, including `~` or environment variables. The process inherits dayplan's working directory, not the person's folder. The relative paths above work when started from the repository. Use absolute paths for scheduled runs.
+
+The caller uses `id` as a unique source key, `use` to select the adapter, and `title` as the heading. `enabled` defaults to true. `every` is an optional minimum interval in seconds between attempts. `timeout` defaults to 120 seconds. The whole entry is passed as `config`, without expanding its paths or `{home}`. The program defines how its own fields, such as `export`, resolve paths.
+
+Use UTF-8 without a byte order mark for the exchange. Read standard input to EOF. The caller does not promise a trailing newline. Print only the reply on standard output. Send diagnostics to standard error. In Windows PowerShell, set both console encodings explicitly, as the calendar example does.
 
 Standard input, one JSON object:
 
@@ -94,32 +99,59 @@ Standard input, one JSON object:
 |---|---|
 | `schema` | `1` |
 | `kind` | `"source"` |
-| `since` | Unix time of the last successful read |
+| `since` | Saved source mark in Unix seconds, or the `--days` cutoff |
 | `home` | The person's folder |
 | `config` | The whole entry from `config.json` |
 
-Standard output, one JSON object:
+Standard output on exit 0 or 1, one JSON object:
 
 | Field | Required | Meaning |
 |---|---|---|
 | `schema` | yes | `1` |
-| `ok` | yes | `true` when the read worked |
-| `text` | no | Plain text, masked by the caller |
+| `ok` | yes | `true` when the read worked, including when nothing is new |
+| `text` | no | Plain text. The caller masks each nonblank line and limits it to 400 characters |
 | `rows` | no | Chat rows `[kind, chat, unix time, mine, who, text]`, turned into text and masked by the caller |
-| `mark` | no | Unix time read up to |
+| `mark` | no | Numeric Unix seconds read up to, including zero. If omitted, the caller uses the time the run started |
 | `need` | when `ok` is false | One sentence telling the person what to do |
 
 Exit codes:
 
 | Code | Meaning |
 |---|---|
-| 0 | Answered. `ok` says whether there is something to read |
+| 0 | Answered. `ok: true` means success, even with empty text. `ok: false` reports a refusal through `need` |
 | 1 | The person has to act. `need` says what |
-| 2 | Broken. Anything on standard error is shown, shortened |
+| 2 | Broken. Write a diagnostic to standard error. No JSON reply is needed |
 
 A reply that is not JSON, has another `schema`, or takes longer than `timeout` counts as broken. The mark stays in every failing case.
 
-A complete program is `examples/programs/acme_chat.py`.
+Masking can hide innocent tokens too. A packed ISO timestamp such as `2030-01-02T09:00:00Z` can lose its date. The calendar example uses separate date and time fields so its dates stay readable.
+
+Use the timestamp that records a change, not an event's scheduled start. Return changes strictly after `since`. For a complete export, a safe mark is the greatest change timestamp returned, or `since` when nothing changed. Do not advance past records you have not read. An empty success can return `{"schema": 1, "ok": true, "text": "", "mark": 0}` when `since` is zero.
+
+### PowerShell Calendar Example
+
+`examples/programs/acme_calendar.ps1` reads the made up list in `calendar.json` beside the script. Each event has `title`, `start`, `changed` and `with`. Both timestamps are Unix seconds. The program returns text lines with UTC start times and a mark based on `changed`. A missing export returns `ok: false`, a `need` sentence, and exit 1. Invalid input or an unreadable export exits 2 with a diagnostic.
+
+For a local trial, save this as `<your folder>/config.json`. Replace the repository placeholder with its absolute path. `collect` needs no runner:
+
+```json
+{
+  "data_dir": "data",
+  "sources": [{
+    "id": "acme-calendar", "use": "command", "title": "Acme calendar",
+    "argv": ["powershell", "-NoProfile", "-NonInteractive", "-ExecutionPolicy", "Bypass",
+             "-File", "<repository folder>/examples/programs/acme_calendar.ps1"]
+  }]
+}
+```
+
+The execution policy option applies only to this process. It does not change the machine's policy. An organization policy may still block the script. With PowerShell 7 on Linux or macOS, use `pwsh` and omit `-ExecutionPolicy` and `Bypass`.
+
+```text
+python -X utf8 dayplan.py --home "<your folder>" collect --only acme-calendar --days 3650
+```
+
+The long window includes the fixture's fixed dates. To use your own export, set `export` in the source entry. This example resolves a relative `export` against the request's `home`. Other programs may use other rules. `examples/programs/acme_chat.py` shows the `rows` reply instead.
 
 ## Runner Contract
 
@@ -142,6 +174,35 @@ What a runner must not do: give the model tools. The model reads other people's 
 
 Shipped runners: `claude` (Claude Code), `codex` (Codex CLI), `llmcall`, `command` (any program). `examples/runners/canned.py` shows `ask`.
 
+## Notifier Contract
+
+A notifier carries the news to the person when no chat session is open. `python dayplan.py beat` runs a `sync` and then gives the text of `news.md` to every entry of `"notify"`:
+
+```json
+"notify": [{"use": "toast"}, {"use": "ntfy", "url": "https://ntfy.example.com/a-long-random-topic"}]
+```
+
+One file with `TITLE`, `NEEDS` and one function.
+
+| Function | Contract |
+|---|---|
+| `send(text, cfg, ctx)` | Delivers `text`, a few lines of plain text. Returns nothing. Raises when the person was not told |
+
+`cfg` is the notifier's entry and `ctx` is the same object a source gets.
+
+What `beat` does with the result:
+
+| Outcome | News |
+|---|---|
+| At least one notifier delivered | Cleared: the person has it |
+| None delivered, or `"notify"` is empty | Kept for the chat session, which shows it the next time the person types |
+
+A notifier that is a program uses `"use": "command"`. Standard input is one JSON object with `schema` (`1`), `kind` (`"notify"`), `text`, `home` and `config`. Exit code 0 means the person was told; anything else means not.
+
+Shipped notifiers: `toast` (this computer's screen, Windows), `ntfy` (a push to a phone through an ntfy topic), `command`.
+
+What a notifier must not do: send anything but the text it was given, or send it to anyone but the person whose folder this is.
+
 ## Outside Tools
 
 A tool that a source depends on, such as a key reader or a database decryptor, is not part of dayplan. Attach it in one of two ways:
@@ -151,12 +212,12 @@ A tool that a source depends on, such as a key reader or a database decryptor, i
 
 Either way the tool, its keys and its paths stay in your folder. This repository ships no reader for a chat program that keeps an encrypted local database, for that reason.
 
-## Checklist for a New Plug-in
+## New Plugin Checklist
 
-1. Put the file in `<your folder>/sources/` or `<your folder>/runners/`.
+1. Put a Python plug-in in `<your folder>/sources/`, `<your folder>/runners/` or `<your folder>/notifiers/`. An outside program can stay anywhere. Name it through `argv` with `use: command`.
 2. Add an entry to `config.json`.
-3. `python dayplan.py --home <your folder> doctor` shows it.
-4. `python dayplan.py --home <your folder> collect --only <id> --days 2` prints what it reads and moves no mark.
+3. `python dayplan.py --home "<your folder>" doctor` shows the configuration and saved source status.
+4. `python dayplan.py --home "<your folder>" collect --only <id> --days 2` prints what it reads. Failures appear on standard error. It moves no successful mark and queues no evidence unless `--keep` is given. Sources with `every` still respect their cooldown and record the attempt. `--only` alone does not prevent marks from moving. Plain `collect` advances marks and queues evidence.
 5. `python tests/test_plugins.py` still passes.
 
 ## Limits

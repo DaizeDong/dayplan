@@ -1,4 +1,4 @@
-# dayplan
+# Dayplan
 
 [English](README.md) | **简体中文**
 
@@ -6,7 +6,7 @@
 
 ## 它是什么
 
-一个命令行小程序，有三种插件：读东西的信息源、连模型的接法、以及别的一切外部程序。它维护几份能直接打开改的 Markdown 文件。
+一个命令行小程序，有四种插件：读东西的信息源、连模型的接法、告诉你的通知方式、以及别的一切外部程序。它维护几份能直接打开改的 Markdown 文件。
 
 清单只放三样都成立的事：要本人亲自做、现在还有效、有证据。其余的各有去处，不占本人的注意力。
 
@@ -14,7 +14,7 @@
 
 - 不是日历，也不是提醒软件。它只管一件事该不该在清单上，怎么显示由你定。
 - 不是代理。模型没有任何工具，它读的是别人写的消息，只能回一串操作，由一道检查逐条放行或拒绝。
-- 不是服务。它跑在你自己的电脑上，读到的东西不出这台机器。
+- 不是服务。它跑在你自己的电脑上。证据会发给你配置的模型，消息会发给你配置的通知方式。
 
 ## 设计理念
 
@@ -40,7 +40,7 @@
 | 文件 | 内容 |
 |---|---|
 | `config.json` | 接了哪些信息源、各自的账号和密码引用、用哪个模型、清单放在哪 |
-| `sources/`、`runners/` | 可选：只给自己用的插件，优先于仓库里同名的 |
+| `sources/`、`runners/`、`notifiers/` | 可选：只给自己用的插件，优先于仓库里同名的 |
 | `collect.json`、`inbox/`、`news.md`、`problems.json` | 运行状态，程序自己管 |
 
 清单文件夹，即 `config.json` 里的 `data_dir`，可以放在网盘里：
@@ -71,27 +71,28 @@ python -X utf8 tests/test_plugins.py
 第一次用：
 
 1. 给自己建一个文件夹，照 `config.json.example` 写 `config.json`。
-2. 把 `profiles/example/rules.md` 抄到清单文件夹，再写一份自己的 `facts.md`。
-3. `python -X utf8 dayplan.py --home <你的文件夹> doctor`
+2. 先建好清单文件夹。`data_dir` 默认是个人文件夹里的 `data`，相对路径也以个人文件夹为起点。把 `profiles/example/rules.md` 复制到清单文件夹，再写一份自己的 `facts.md`。
+3. `python -X utf8 dayplan.py --home "<你的文件夹>" doctor`。它显示配置和之前记录的信息源错误，不会实际运行读取器或检查登录。
 
-要改代码的话，再跑一次 `git config core.hooksPath .githooks`。这些钩子依赖 `git config fleet.guards` 和 `fleet.style` 指向的两个本地检出。
+只用 Codex 的配置方法见 [docs/CODEX.md](docs/CODEX.md)。修改本仓库时，遵守 [AGENTS.md](AGENTS.md)。
 
 ## 用起来
 
 ```
-python -X utf8 dayplan.py --home <你的文件夹> doctor              哪些信息源正常，哪些要你处理
-python -X utf8 dayplan.py --home <你的文件夹> sync                读一遍、判断、改清单
-python -X utf8 dayplan.py --home <你的文件夹> collect --days 3    只看各处有什么，不动进度
-python -X utf8 dayplan.py --home <你的文件夹> reconcile --dry     只看模型打算怎么改，不改
-python -X utf8 dayplan.py --home <你的文件夹> news                上次问过之后改了什么
+python -X utf8 dayplan.py --home "<你的文件夹>" doctor              查看配置和已记录的信息源状态
+python -X utf8 dayplan.py --home "<你的文件夹>" sync                读一遍、判断、改清单
+python -X utf8 dayplan.py --home "<你的文件夹>" beat                同步一次，再把改了什么告诉你（给定时任务用）
+python -X utf8 dayplan.py --home "<你的文件夹>" collect --days 3    预览内容，不移动成功读取的位置
+python -X utf8 dayplan.py --home "<你的文件夹>" reconcile --dry     只看模型打算怎么改，不改
+python -X utf8 dayplan.py --home "<你的文件夹>" news                显示未读消息，然后清除
 python -X utf8 tests/run_demo.py codex                            用一个虚构的人把整个流程跑一遍
 ```
 
 什么时候跑 `sync`：
 
 - **Claude Code：** `UserPromptSubmit` 钩子里，上次同步超过 30 分钟就在后台启动，并把 `news.md` 带给会话。
-- **Codex：** 在 `AGENTS.md` 里写一句每次开始先跑 `sync` 再跑 `news`，或者用定时任务。
-- **都不用：** 定时任务每 30 分钟跑一次，人直接看 `backlog.md`。
+- **Codex：** 用定时任务每 30 分钟跑一次 `beat`。Codex 没有每次提示都运行的钩子。在个人 `AGENTS.md` 里要求会话开始时先读 `news`，再告诉你有什么变化。[docs/CODEX.md](docs/CODEX.md) 提供定时命令和可直接复制的会话指令。
+- **都不用，或者都用：** 定时任务每 30 分钟跑一次 `beat`。它先同步，再按 `"notify"` 里接的通知方式告诉你改了什么：本机弹一条、推到手机、或者任意程序。没接通知方式时，消息留给下一次聊天会话。
 
 用哪个模型：`config.json` 里的 `runner`，写一个，或者写一个列表按顺序试。
 
@@ -103,6 +104,10 @@ python -X utf8 tests/run_demo.py codex                            用一个虚�
 
 自带的信息源：`gmail`、`telegram`、`mstodo`、`reminders_github`、`github_notifications`、`android_phone`、`openreview`、`health_connect`、`folder`，以及接任意程序的 `command`。
 
+## 私有读取器
+
+自己的读取器、外部工具和密钥放在个人文件夹。Python 信息源放在 `<你的文件夹>/sources/`。PowerShell 读取器可以放在别处，在配置里用 `"use": "command"` 和 `argv` 列表接入。[PLUGINS.md 的外部程序接口](PLUGINS.md#source-contract-any-program) 定义了数据交换格式，也给出了完整的日历配置。
+
 ## 局限
 
 - 只在 Windows 上试过。
@@ -113,7 +118,8 @@ python -X utf8 tests/run_demo.py codex                            用一个虚�
 
 ## 文档
 
-- [PLUGINS.md](PLUGINS.md)：信息源、模型接法、外部程序三种接口，带字段表和退出码。
+- [PLUGINS.md](PLUGINS.md)：信息源、模型接法、通知方式、外部程序四种接口，带字段表和退出码。
+- [docs/CODEX.md](docs/CODEX.md)：只用 Codex 的配置方法、定时心跳、通知方式和个人 `AGENTS.md` 指令。
 - [examples/](examples)：每种插件一个带注释的例子，数据都是编的。
 - [ROADMAP.md](ROADMAP.md) 和 [CHANGELOG.md](CHANGELOG.md)。
 

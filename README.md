@@ -1,4 +1,4 @@
-# dayplan
+# Dayplan
 
 **English** | [简体中文](README_CN.md)
 
@@ -6,7 +6,7 @@ Keep one person's to-do list true. Every half hour dayplan reads the places wher
 
 ## What It Is
 
-A small command line program with three kinds of plug-ins: sources that read, runners that reach a model, and outside programs for everything else. It keeps a handful of Markdown files that you can open and edit.
+A small command line program with four kinds of plug-ins: sources that read, runners that reach a model, notifiers that tell you, and outside programs for everything else. It keeps a handful of Markdown files that you can open and edit.
 
 The list holds only what passes three tests: you have to do it yourself, it still matters, and there is evidence. Everything else has its own file and stays out of your sight.
 
@@ -14,7 +14,7 @@ What it is not:
 
 - Not a calendar and not a reminder app. It decides what belongs on the list. Showing the list is up to you.
 - Not an agent. The model gets no tools. It reads other people's messages and answers with a list of operations that a checker accepts or refuses one by one.
-- Not a service. It runs on your computer, and what it reads stays there.
+- Not a service. It runs on your computer. Evidence goes to the model you configure. News goes to your configured notifiers.
 
 ## Design Philosophy
 
@@ -40,7 +40,7 @@ Your folder, given by `--home` or `DAYPLAN_HOME`:
 | File | Content |
 |---|---|
 | `config.json` | Which sources, their accounts and secret references, which model, where the lists are |
-| `sources/`, `runners/` | Optional: plug-ins of your own. Found before the shared ones |
+| `sources/`, `runners/`, `notifiers/` | Optional: plug-ins of your own. Found before the shared ones |
 | `collect.json`, `inbox/`, `news.md`, `problems.json` | Run state, kept by the program |
 
 The folder of the lists, `data_dir` in `config.json`. It can sit in a synced drive:
@@ -71,27 +71,28 @@ python -X utf8 tests/test_plugins.py
 First use:
 
 1. Make a folder for yourself and write `config.json` after `config.json.example`.
-2. Copy `profiles/example/rules.md` into the folder of the lists and write your own `facts.md`.
-3. `python -X utf8 dayplan.py --home <your folder> doctor`
+2. Create the list folder. `data_dir` defaults to `data` inside your folder. A relative `data_dir` is resolved there. Copy `profiles/example/rules.md` into the list folder and write your own `facts.md`.
+3. `python -X utf8 dayplan.py --home "<your folder>" doctor`. This shows configuration and saved source errors. It does not test readers or logins.
 
-To work on the code, also run `git config core.hooksPath .githooks`. The hooks need the fleet-guards and fleet-style checkouts named by `git config fleet.guards` and `fleet.style`.
+For a Codex-only setup, follow [docs/CODEX.md](docs/CODEX.md). For edits to this repository, follow [AGENTS.md](AGENTS.md).
 
 ## Use
 
 ```
-python -X utf8 dayplan.py --home <your folder> doctor              which sources work, which need you
-python -X utf8 dayplan.py --home <your folder> sync                read, judge, change the lists
-python -X utf8 dayplan.py --home <your folder> collect --days 3    only show what the sources hold
-python -X utf8 dayplan.py --home <your folder> reconcile --dry     only show what the model would change
-python -X utf8 dayplan.py --home <your folder> news                what changed since this was last asked
+python -X utf8 dayplan.py --home "<your folder>" doctor              configuration and saved source status
+python -X utf8 dayplan.py --home "<your folder>" sync                read, judge, change the lists
+python -X utf8 dayplan.py --home "<your folder>" beat                sync, then tell you what changed (for a scheduled job)
+python -X utf8 dayplan.py --home "<your folder>" collect --days 3    preview sources, leave successful marks alone
+python -X utf8 dayplan.py --home "<your folder>" reconcile --dry     only show what the model would change
+python -X utf8 dayplan.py --home "<your folder>" news                print unread news, then clear it
 python -X utf8 tests/run_demo.py codex                             the whole loop on a made up person
 ```
 
 When to run `sync`:
 
 - **Claude Code:** a `UserPromptSubmit` hook starts it in the background when the last run is older than thirty minutes, and hands `news.md` to the session.
-- **Codex:** a line in `AGENTS.md` that says to run `sync` and then `news` at the start of a session, or a scheduled job.
-- **Neither:** a scheduled job every thirty minutes. You read `backlog.md`.
+- **Codex:** schedule `beat` every thirty minutes. Codex has no hook that runs on every prompt. Your personal `AGENTS.md` tells an open session to read `news` first and tell you what changed. [docs/CODEX.md](docs/CODEX.md) has the schedule commands and exact session instructions.
+- **Neither, or both:** a scheduled job that runs `beat` every thirty minutes. It syncs and then tells you what changed through the notifiers in `"notify"`: a notification on this screen, a push to your phone, or any program. Without a notifier the news waits for the next chat session.
 
 Which model: `"runner"` in `config.json`, one entry or a list tried in order.
 
@@ -103,6 +104,10 @@ Which model: `"runner"` in `config.json`, one entry or a list tried in order.
 
 Shipped sources: `gmail`, `telegram`, `mstodo`, `reminders_github`, `github_notifications`, `android_phone`, `openreview`, `health_connect`, `folder`, and `command` for any program.
 
+## Private Readers
+
+Keep your readers, outside tools and secrets in your own folder. A Python source goes in `<your folder>/sources/`. A PowerShell reader can stay anywhere and use `"use": "command"` with an `argv` list. [PLUGINS.md, Source Contract: Any Program](PLUGINS.md#source-contract-any-program) defines the exchange and has a complete calendar setup.
+
 ## Limits
 
 - Tried on Windows only.
@@ -113,7 +118,8 @@ Shipped sources: `gmail`, `telegram`, `mstodo`, `reminders_github`, `github_noti
 
 ## Documentation
 
-- [PLUGINS.md](PLUGINS.md): the contracts for a source, a runner and an outside program, with field tables and exit codes.
+- [PLUGINS.md](PLUGINS.md): the contracts for a source, a runner, a notifier and an outside program, with field tables and exit codes.
+- [docs/CODEX.md](docs/CODEX.md): a Codex-only setup, scheduled heartbeat, notifications and personal `AGENTS.md` instructions.
 - [examples/](examples): one commented plug-in of each kind, on made up data.
 - [ROADMAP.md](ROADMAP.md) and [CHANGELOG.md](CHANGELOG.md).
 

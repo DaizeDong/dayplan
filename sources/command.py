@@ -27,4 +27,4 @@ def collect(since, cfg, ctx):
     if r.returncode or not reply.get('ok'): raise RuntimeError(str(reply.get('need') or reply.get('error') or f'{argv[0]} 退出码 {r.returncode}')[:200])
     rows = [(x[0], str(x[1]), float(x[2]), bool(x[3]), str(x[4]), str(x[5])) for x in reply.get('rows') or []]
     text = '\n'.join(t for t in (ctx.chat_text(rows) if rows else '', '\n'.join(ctx.mask(l, 400) for l in str(reply.get('text') or '').splitlines() if l.strip())) if t)
-    return (text, float(reply['mark'])) if reply.get('mark') else text
+    return (text, float(reply['mark'])) if reply.get('mark') is not None else text

@@ -1,5 +1,25 @@
 # Changelog
 
+## [0.2.0] - 2026-12-24
+
+### Added
+
+- `beat`: one heartbeat for a scheduled job. It runs a `sync` and then tells the person what changed, so nobody has to type first.
+- A fourth kind of plug-in, the notifier, with its contract in `PLUGINS.md`. Shipped: `toast`, `ntfy`, `command`.
+
+- `docs/CODEX.md`: a Codex only setup, the scheduled heartbeat and the text for a personal `AGENTS.md`. Root `AGENTS.md`: rules for an agent editing this repository.
+- A second outside program example in PowerShell, `examples/programs/acme_calendar.ps1`, written from the contract alone.
+
+### Changed
+
+- `PLUGINS.md` spells out what a first reader had to guess: `doctor` reports saved status and does not probe, `argv` has no shell, the exchange is UTF-8, how marks and empty reads work, and that masking can hide packed timestamps.
+
+### Fixed
+
+- The `codex` runner passes the reasoning effort with `--effort`.
+- An outside program that returns `"mark": 0` keeps that mark.
+- `collect --days` shows a source's failure on standard error instead of printing nothing.
+
 ## [0.1.0] - 2026-12-24
 
 ### Added

@@ -84,14 +84,14 @@ def folders(home, kind):
 
 
 def load(name, home=None, kind='sources'):
-    """The plug-in module `name` of one kind ('sources' or 'runners')."""
+    """The plug-in module `name` of one kind: 'sources', 'runners' or 'notifiers'."""
     for folder in folders(home, kind):
         f = folder / f'{name}.py'
         if f.exists():
             spec = importlib.util.spec_from_file_location(f'dayplan_{kind}_{name}', f)
             mod = importlib.util.module_from_spec(spec); spec.loader.exec_module(mod)
             return mod
-    raise RuntimeError(f'没有叫 {name} 的{"信息源" if kind == "sources" else "模型接法"}')
+    raise RuntimeError(f"没有叫 {name} 的{ {'sources': '信息源', 'runners': '模型接法', 'notifiers': '通知方式'}.get(kind, kind) }")
 
 
 def available(home=None, kind='sources'):

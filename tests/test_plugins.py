@@ -27,6 +27,8 @@ try:
     assert '## Chen' in text and '## 群 Coffee shop' in text and mark == 1893459600, text
     try: cmd.collect(0, {'argv': prog, 'export': str(home / 'missing.jsonl'), 'me': 'lin'}, ctx); raise AssertionError('no refusal')
     except RuntimeError as e: assert 'Export the chat' in str(e), e
+    empty = [sys.executable, '-c', 'import json; print(json.dumps(dict(schema=1, ok=True, mark=0)))']
+    assert cmd.collect(0, {'argv': empty}, ctx) == ('', 0.0)
 
     # 3. runners are tried in order: a broken one is skipped, the next one answers
     chain = [{'use': 'command', 'argv': ['dayplan-no-such-program']}, {'use': 'canned', 'answer': {'ops': [], 'news': 'ok'}}]
@@ -35,5 +37,13 @@ try:
     except RuntimeError as e: assert 'nobody' in str(e)
 
     assert {'claude', 'codex', 'command', 'llmcall', 'canned'} <= set(plugins.available(home, 'runners'))
-    print('ok: source in own folder, program as source, refusal, runner chain')
+
+    # 4. a notifier that is a separate program gets the text; a failing one raises
+    note = plugins.load('command', home, 'notifiers')
+    prog = "import json,sys,pathlib; a=json.load(sys.stdin); pathlib.Path(a['config']['to']).write_text(a['text'], encoding='utf-8')"
+    note.send('rent: sign the lease', {'argv': [sys.executable, '-c', prog], 'to': str(home / 'told.txt')}, ctx)
+    assert (home / 'told.txt').read_text(encoding='utf-8') == 'rent: sign the lease'
+    try: note.send('x', {'argv': [sys.executable, '-c', 'import sys; sys.exit(3)']}, ctx); raise AssertionError('no error')
+    except RuntimeError as e: assert '3' in str(e)
+    print('ok: source in own folder, program as source, refusal, runner chain, notifier')
 finally: shutil.rmtree(home, ignore_errors=True)

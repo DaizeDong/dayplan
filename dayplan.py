@@ -2,6 +2,7 @@
 against that person's rules, and change the list.
 
     python -X utf8 dayplan.py sync                    read every source, then judge and change the lists (the usual run)
+    python -X utf8 dayplan.py beat                    sync, then tell the person what changed (for a scheduled job)
     python -X utf8 dayplan.py collect --days 3        only show what the sources hold; marks stay where they are
     python -X utf8 dayplan.py collect --only gmail    one source, by its id or its kind
     python -X utf8 dayplan.py reconcile --dry         judge what is waiting, show the operations, change nothing
@@ -56,6 +57,8 @@ def collect(home, cfg, days=None, only=None):
         text, mark = r if isinstance(r, tuple) else (r, now)
         if text and text.strip(): out.append(f'# {name}（从 {dt.datetime.fromtimestamp(since):%m-%d %H:%M} 起）\n{text.strip()}')
         if not days: marks[s['id']] = mark
+    if days:
+        for problem in problems.values(): print(problem, file=sys.stderr)
     fresh = [v for k, v in problems.items() if old.get(k) != v]      # a problem is news once, not every half hour
     if fresh and not days: out.append('# 读不到的信息源（要本人处理的才写进清单）\n' + '\n'.join(fresh))
     if not days:
@@ -113,6 +116,23 @@ def sync(home, cfg):
     finally: lock.unlink(missing_ok=True)
 
 
+def beat(home, cfg):
+    """One heartbeat, for a scheduled job: sync, then tell the person what changed through every notifier in
+    "notify". News that reached the person is cleared; news that reached nobody waits for the chat session."""
+    sync(home, cfg)
+    f = home / 'news.md'
+    text = f.read_text(encoding='utf-8').strip() if f.exists() else ''
+    if not text or not cfg.get('notify'): return
+    ctx, told, failed = plugins.Ctx(home, cfg), 0, []
+    for n in cfg['notify']:
+        if not n.get('enabled', True): continue
+        try: plugins.load(n['use'], home, 'notifiers').send(text, n, ctx); told += 1
+        except Exception as e: failed.append(f"{n.get('title') or n['use']}：{str(e)[:160]}")
+    if told: f.unlink(missing_ok=True)
+    for line in failed: print('通知没发出去：' + line)
+    print(f'已通知 {told} 处' if told else '没有通知出去，消息留给聊天会话')
+
+
 def find_home(given=None):
     """The person's folder: --home, DAYPLAN_HOME, DAYPLAN_CONFIG, then a `dayplan-config` folder beside this
     repository. There is no default inside the repository or the user profile: a run must know whose lists it changes."""
@@ -135,6 +155,8 @@ def doctor(home, cfg):
     for n in rest:
         mod = plugins.load(n, home); print(f"  {n}：{getattr(mod, 'TITLE', n)}。需要：{getattr(mod, 'NEEDS', '见文件开头')}")
     chain = cfg.get('runner') if isinstance(cfg.get('runner'), list) else [cfg.get('runner') or {}]
+    print('通知方式：' + ('、'.join(n.get('title') or n['use'] for n in cfg.get('notify', [])) or '没接，消息只留给聊天会话')
+          + '。可用的：' + '、'.join(plugins.available(home, 'notifiers')))
     print('模型（按顺序试）：' + '、'.join(e.get('use') or ('command' if e.get('argv') or e.get('cmd') else 'claude') for e in chain)
           + '。可用的接法：' + '、'.join(plugins.available(home, 'runners')))
 
@@ -145,7 +167,7 @@ def main():
     sub = ap.add_subparsers(dest='c', required=True)
     a = sub.add_parser('collect'); a.add_argument('--days', type=float); a.add_argument('--only', nargs='+'); a.add_argument('--keep', action='store_true', help='also put it in the inbox for the next reconcile')
     sub.add_parser('reconcile').add_argument('--dry', action='store_true')
-    for c in ('sync', 'doctor', 'news'): sub.add_parser(c)
+    for c in ('sync', 'beat', 'doctor', 'news'): sub.add_parser(c)
     o = ap.parse_args()
     home = find_home(o.home); cfg = read(home / 'config.json', None)
     if cfg is None: sys.exit(f'{home} 里没有 config.json，照 config.json.example 写一份')
@@ -156,6 +178,7 @@ def main():
     elif o.c == 'reconcile':
         for line in judge(home, cfg, o.dry): print(line)
     elif o.c == 'sync': sync(home, cfg)
+    elif o.c == 'beat': beat(home, cfg)
     elif o.c == 'doctor': doctor(home, cfg)
     elif o.c == 'news':
         f = home / 'news.md'
