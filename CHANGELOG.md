@@ -1,5 +1,14 @@
 # Changelog
 
+## [0.7.0] - 2026-12-24
+
+### Added
+
+- The panel opens on a new tab 进度: decisions that wait for the person, work packages by project, a score table and live news. Anything without a recent update is marked as old.
+- `board task` and `board log`: agent sessions report their own work packages and one-line news.
+- `board.remote`: commands that fetch progress from other machines on a timer, shown read only.
+- The expanded overlay has one line with how many work packages are running, blocked or waiting for the person.
+
 ## [0.6.0] - 2026-12-24
 
 ### Added

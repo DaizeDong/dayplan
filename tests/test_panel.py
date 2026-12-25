@@ -2,7 +2,7 @@
 Run: python -X utf8 tests/test_panel.py"""
 import contextlib, http.client, io, json, pathlib, shutil, sys, tempfile, threading
 ROOT = pathlib.Path(__file__).resolve().parent.parent; sys.path.insert(0, str(ROOT))
-from panel import board, server
+from panel import board, progress, server
 
 tmp = pathlib.Path(tempfile.mkdtemp(prefix='dayplan-test-')); home = tmp / 'demo'; shutil.copytree(ROOT / 'profiles' / 'demo', home)
 cfg = {**json.loads((home / 'config.json').read_text(encoding='utf-8')), 'data_dir': str(home / 'data'), 'board': {'groups': [['店里', '^shop']]}}
@@ -66,6 +66,19 @@ try:
     assert run('outbox') == '' and state()['board']['requests'][0]['replies'][0]['state'] == 'routed'
     try: run('wait', '--timeout', '0.1'); raise AssertionError('wait returned with nothing pending')
     except SystemExit as e: assert e.code == 3
+
+    # progress: a session reports its own work package and a line of news
+    assert run('task', '--id', 'beans', '--group', '店里', '--title', '换豆子', '--owner', 'shop till', '--state', 'doing') == 'ok'
+    run('log', '--from', 'shop till', '--text', '样品到了', '--task', 'beans')
+    p = state()['progress']; t = p['tasks'][0]
+    assert (t['title'], t['state'], t['note']) == ('换豆子', 'doing', '样品到了') and p['feed'][0]['text'] == '样品到了' and len(p['feed']) == 2
+    # another machine: what its command prints is shown read only, and a failure keeps the last answer and says so
+    far = home / 'far.json'; far.write_text(json.dumps({'generated_at': '2030-01-02T00:00:00Z', 'rows': [{'name': '修门', 'owner': 'far', 'status': '等审', 'pr': 'shop #1', 'note': ''}]}), encoding='utf-8')
+    cfg['board']['remote'] = [{'name': '远处', 'command': [sys.executable, '-c', 'import sys; print(open(sys.argv[1]).read())', str(far)]}]
+    progress.pull(home, cfg['board']['remote'][0]); t = state()['progress']['tasks'][1]
+    assert (t['title'], t['state'], t['source']) == ('修门', 'review', '远处')
+    far.unlink(); progress.pull(home, cfg['board']['remote'][0]); p = state()['progress']
+    assert p['tasks'][1]['title'] == '修门' and p['remotes'][0]['error'] == '还没有进度文件'
 
     # who is refused
     assert ask('/api/state', Host='evil.example')[0] == 403 and ask('/', Host=f'evil.example:{port}')[0] == 403

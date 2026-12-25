@@ -11,7 +11,7 @@ import hashlib, argparse, datetime as dt, http.client, http.server, json, os, pa
 
 from core.day import STATES, WEEK, Days, save_text
 from money import ledger
-from panel import board
+from panel import board, progress
 
 HERE = pathlib.Path(__file__).resolve().parent
 PAGES = {'/': 'index.html', '/index.html': 'index.html'}      # the only files served; a request path is never joined to a folder
@@ -68,6 +68,11 @@ class Panel:
         except Exception as e:
             return {'stamp': '', 'counts': {}, 'waiting': [], 'groups': [], 'hub': [], 'requests': [], 'error': f'会话数据读不出来：{type(e).__name__} {str(e)[:80]}'}
 
+    def progress(self):
+        try: return progress.view(self.home, self.cfg)
+        except Exception as e:
+            return {'tasks': [], 'feed': [], 'remotes': [], 'scores': [], 'error': f'进度读不出来：{type(e).__name__} {str(e)[:120]}'}
+
     def money(self, now):
         """The money tab, or an empty one that says what is wrong: a bad rule file must not take the plan down with it."""
         try: return ledger.view(self.home, now.replace(tzinfo=None))
@@ -99,7 +104,7 @@ class Panel:
                 'news': text_of(self.home / 'news.md'), 'changes': lines('changes.md')[:CHANGES],
                 'sources': [{'id': s['id'], 'title': s.get('title') or s['id'], 'use': s['use'], 'last': when(marks.get(s['id'])),
                              'problem': problems.get(s['id'], '').split('：', 1)[-1]} for s in self.cfg.get('sources', []) if s.get('enabled', True)],
-                'board': self.board(), 'money': self.money(now), 'version': self.version}
+                'board': self.board(), 'progress': self.progress(), 'money': self.money(now), 'version': self.version}
 
     # changes, one method per address
     def do_day(self, b):
@@ -240,6 +245,7 @@ def main(argv, home, cfg):
         print(f'面板已经开着：{url}'); srv = None
     if o.open: show(url)
     if not srv: return
+    progress.watch(home, cfg)
     print(f'面板：{url}（按 Ctrl+C 关掉）', flush=True)
     try: srv.serve_forever()
     except KeyboardInterrupt: pass

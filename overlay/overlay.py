@@ -12,6 +12,7 @@ import tkinter as tk
 import tkinter.font as tkfont
 
 from core.day import Days
+from panel import progress
 
 REPO = pathlib.Path(__file__).resolve().parents[1]
 WIN = os.name == 'nt'
@@ -69,6 +70,7 @@ class App:
     def __init__(self, home, cfg):
         self.home, self.days = home, Days.of(cfg)
         self.pos_file, self.news_file = home / 'overlay-pos.txt', home / 'news.md'
+        self.task_file, self.work = home / 'board' / 'tasks.json', ''
         self.root = r = tk.Tk()
         r.overrideredirect(True); r.configure(bg=KEY); r.attributes('-topmost', True)
         if WIN: r.attributes('-transparentcolor', KEY)
@@ -103,11 +105,15 @@ class App:
         except Exception as e: self.plan, self.rows, self.unread = None, [], f'今天的计划读不出来（{type(e).__name__}）'
         try: self.news = bool(self.news_file.read_text(encoding='utf-8').strip())
         except (OSError, ValueError): self.news = False
+        try:
+            states = [t.get('state') for t in progress.load(self.task_file).values()]
+            self.work = '，'.join(f'{states.count(s)} 个{w}' for s, w in (('doing', '在做'), ('blocked', '卡住'), ('owner', '等你')) if s in states)
+        except (OSError, ValueError, AttributeError): self.work = ''
 
     def refresh(self):
         """Redraw when a file or the minute changed. A plan that could not be read is tried again every time."""
         if self.pressed: return      # a redraw in the middle of a drag would take the text from under the pointer
-        now = (stamp(self.days.file(self.days.today())), stamp(self.news_file), self.days.now().strftime('%d%H%M'))
+        now = (stamp(self.days.file(self.days.today())), stamp(self.news_file), stamp(self.task_file), self.days.now().strftime('%d%H%M'))
         if now == self.seen and not self.unread: return
         before = self.unread; self.read()
         if now != self.seen or self.unread != before: self.draw()
@@ -199,6 +205,7 @@ class App:
             rest = (self.plan or {}).get('rest')
             self.text('今天的都做完了' if self.rows else '今天休息' if rest else '今天还没定计划', C_DONE, self.f_big)
         if self.news: self.text('有新消息', C_DIM, self.f_s, click=self.open_panel)
+        if self.expanded and self.work: self.text('进度：' + self.work, C_DIM, self.f_s, click=self.open_panel)
         if self.expanded:
             bar = tk.Frame(self.body, bg=KEY); bar.pack(anchor='w', pady=(6, 0))
             for label, color, fn in (('面板', C_NEXT, self.open_panel), ('收起', C_DIM, self.flip)):

@@ -78,11 +78,24 @@ details details .sess { padding-left: 0; }
 .money { display: grid; grid-template-columns: minmax(0, 1.4fr) minmax(0, 1.6fr) minmax(0, 1fr); gap: 2px 12px; padding: 6px 0; border-top: 1px solid var(--line); }
 .money .num { font-variant-numeric: tabular-nums; }
 button[aria-pressed=true] { color: var(--text); border-color: var(--go); }
+.pack { display: grid; grid-template-columns: 52px minmax(0, 1fr) minmax(0, 300px); gap: 2px 12px; padding: 7px 0; border-top: 1px solid var(--line); }
+.pack .who { text-align: right; } .pack a { color: var(--dim); font-size: 12.5px; }
+.pack .state, .count { color: var(--dim); white-space: nowrap; }
+.pack.doing .state, .count.doing { color: var(--go); } .pack.blocked .state, .count.blocked { color: var(--late); }
+.pack.owner .state, .count.owner, .pack.review .state, .count.review { color: var(--soon); } .pack.todo .title, .pack.done .title { color: var(--dim); }
+.counts { display: flex; flex-wrap: wrap; gap: 0 12px; margin-left: auto; font-weight: 400; font-size: 12.5px; }
+.yours { margin-top: 14px; padding: 0 14px 6px; border: 1px solid var(--soon); border-radius: 8px; background: var(--box); } .yours h2 { margin-top: 10px; }
+.old { color: var(--soon); font-size: 12.5px; }
+.news { display: grid; grid-template-columns: 84px minmax(0, 190px) minmax(0, 1fr); gap: 2px 12px; padding: 5px 0; border-top: 1px solid var(--line); }
+.scores { display: grid; grid-template-columns: repeat(auto-fit, minmax(84px, 1fr)); gap: 8px; padding: 6px 0 10px; } .num { font-variant-numeric: tabular-nums; }
+.wide { overflow-x: auto; } table { border-collapse: collapse; font-size: 12.5px; } th, td { padding: 4px 12px 4px 0; text-align: left; white-space: nowrap; border-top: 1px solid var(--line); } th { color: var(--dim); font-weight: 400; }
 .source { display: grid; grid-template-columns: minmax(0, 1fr) 110px minmax(0, 1.6fr); gap: 2px 12px; padding: 6px 0; border-top: 1px solid var(--line); }
 @media (max-width: 640px) {
   #next { justify-content: flex-start; flex-basis: 100%; }
   .task { flex-wrap: wrap; } .task .acts { width: 100%; padding-left: 88px; } .task .acts:empty { display: none; }
   .sess { grid-template-columns: minmax(0, 1fr) auto auto; }
+  .pack { grid-template-columns: 52px minmax(0, 1fr); } .pack .who { grid-column: 2; text-align: left; }
+  .news { grid-template-columns: 84px minmax(0, 1fr); } .news > :last-child { grid-column: 1 / -1; }
   .sess .where { order: 4; grid-column: 1 / -1; } .sess .where:empty { display: none; }
   .sess .note { order: 5; grid-column: 1 / -1; } .sess .note:empty { display: none; }
   .sess form { order: 6; }
@@ -103,7 +116,7 @@ button[aria-pressed=true] { color: var(--text); border-color: var(--go); }
 <script>
 'use strict';
 const $ = id => document.getElementById(id);
-const TABS = [['today', '今天'], ['all', '全部的事'], ['sessions', '会话'], ['money', '钱'], ['feed', '动态']];
+const TABS = [['progress', '进度'], ['today', '今天'], ['all', '全部的事'], ['sessions', '会话'], ['money', '钱'], ['feed', '动态']];
 const KINDS = {spend: '支出', income: '收入', transfer_in: '转入', transfer_out: '转出', fee: '手续费', refund: '退款', trade: '兑换'};
 const OWNERS = [['all', '全部'], ['personal', '个人'], ['business', '生意'], ['unsure', '还没分']];
 const LISTS = [['agent', '代理替你办的事'], ['agenda', '开会要点'], ['someday', '以后再说'], ['hold', '待核实'], ['ruled_out', '不归你或已失效']];
@@ -122,7 +135,7 @@ function h(tag, props, ...kids) {
   for (const kid of kids.flat(Infinity)) if (kid != null && kid !== false && kid !== '') el.append(kid);
   return el;
 }
-const tab = () => TABS.some(([id]) => '#' + id === location.hash) ? location.hash.slice(1) : 'today';
+const tab = () => TABS.some(([id]) => '#' + id === location.hash) ? location.hash.slice(1) : TABS[0][0];
 const stampOf = iso => iso ? iso.slice(5, 16).replace('T', ' ') : '';
 const btn = (text, key, run, props) => h('button', {type: 'button', 'data-key': key, onclick: run, ...props}, text);
 
@@ -191,6 +204,50 @@ function pulse() {
     if (el.textContent !== text) el.textContent = text;
     el.className = 'left ' + (ms < 0 ? 'late' : ms < 36e5 ? 'soon' : 'dim');
   }
+  for (const el of document.querySelectorAll('[data-at]')) {
+    const ms = now - new Date(el.dataset.at), old = el.dataset.old && ms > el.dataset.old * 60000;
+    const text = (old ? '旧，' : '') + (ms < 6e4 ? '刚刚' : ms < 1728e5 ? span(ms) + '前' : Math.floor(ms / 864e5) + ' 天前');
+    if (el.textContent !== text) el.textContent = text;
+    el.className = old ? 'old' : 'faint';
+  }
+}
+
+/* ---- 进度 ---- */
+const TASK = {owner: '等你', blocked: '卡住', doing: '在做', review: '等审', todo: '没开始', done: '做完'};
+const ORDER = Object.keys(TASK);
+/* How long ago, kept current by pulse(). `old` is the number of minutes after which it is marked as old. */
+const ago = (iso, old) => iso && h('span', {class: 'faint', 'data-at': iso, 'data-old': old});
+const ref = link => link && (/^https?:\/\//.test(link) ? h('a', {href: link, target: '_blank', rel: 'noreferrer', 'data-key': 'link:' + link}, link.replace(/^https?:\/\/(github\.com\/)?/, '').replace('/pull/', ' #')) : h('span', {class: 'faint'}, link));
+function pack(t, grouped) {
+  return h('div', {class: 'pack ' + t.state}, h('span', {class: 'state'}, TASK[t.state] || t.state || '不明'),
+    h('div', null, h('div', null, h('span', {class: 'title'}, t.title), ' ', ref(t.link)), t.note && h('div', {class: 'dim'}, t.note)),
+    h('div', {class: 'who faint'}, (grouped ? t.owner || '还没分给谁' : t.owner || t.group), t.state !== 'todo' && [' · ',
+      ago(t.at, ['doing', 'review', 'blocked'].includes(t.state) || t.source ? t.stale : null)], t.source && ' · ' + t.source));
+}
+function progress() {
+  const p = S.progress, groups = new Map(), yours = p.tasks.filter(t => t.state === 'owner');
+  for (const t of p.tasks) groups.has(t.group) ? groups.get(t.group).push(t) : groups.set(t.group, [t]);
+  const sum = ts => ['done', 'doing', 'review', 'blocked', 'owner', 'todo'].map(s => [s, ts.filter(t => t.state === s).length]).filter(([, n]) => n)
+    .map(([s, n]) => h('span', {class: 'count ' + s}, `${TASK[s]} ${n}`));
+  const rank = t => { const i = ORDER.indexOf(t.state); return i < 0 ? 2 : i; };
+  return [
+    p.error && h('div', {class: 'empty late'}, p.error),
+    yours.length > 0 && h('section', {class: 'yours'}, h('h2', null, '等你拍板', h('span', {class: 'soon'}, yours.length)), yours.map(t => pack(t, false))),
+    !p.tasks.length && h('div', {class: 'empty'}, '还没有会话报过工作包'),
+    [...groups].map(([name, ts]) => {
+      const rest = ts.filter(t => t.state !== 'owner').sort((a, b) => rank(a) - rank(b)), done = rest.filter(t => t.state === 'done');
+      return rest.length > 0 && [h('h2', null, name || '没写项目', h('span', {class: 'counts'}, sum(ts))), rest.filter(t => t.state !== 'done').map(t => pack(t, true)),
+        done.length > 0 && fold('done:' + name, '做完的', done.length, done.length === rest.length, done.map(t => pack(t, true)))];
+    }),
+    p.scores.map(s => [h('h2', null, s.name, h('span', {class: 'faint'}, s.sum[0] || ''), p.remotes.filter(r => r.name === s.name).map(r => ago(r.made, r.stale))),
+      h('div', {class: 'scores'}, s.head.slice(1).map((name, i) => h('div', null, h('div', {class: 'faint'}, name), h('div', {class: 'num'}, s.sum[i + 1])))),
+      fold('score:' + s.name, '逐条看', s.rows.length, false, h('div', {class: 'wide'}, h('table', null,
+        h('tr', null, s.head.map(c => h('th', null, String(c)))), s.rows.map(r => h('tr', null, r.map(c => h('td', null, String(c))))))))]),
+    h('h2', null, '实时动态', h('span', {class: 'faint'}, '最近 50 条')),
+    p.feed.length ? p.feed.map(f => h('div', {class: 'news'}, h('span', {class: 'faint'}, stampOf(f.at)), h('span', {class: 'dim'}, f.from),
+      h('span', null, f.task && h('span', {class: 'faint'}, f.task + '：'), f.text))) : h('div', {class: 'empty'}, '还没有会话报过进展'),
+    p.remotes.length > 0 && [h('h2', null, '从别处拉来的'), p.remotes.map(r => h('div', {class: 'source'}, h('span', null, r.name),
+      h('span', {class: 'faint'}, r.pulled ? ['拉取 ', ago(r.pulled, r.stale)] : ''), h('span', {class: r.error === '还没有进度文件' ? 'dim problem' : 'late problem'}, r.error)))]];
 }
 
 /* ---- 今天 ---- */
@@ -330,6 +387,7 @@ function feed() {
 /* ---- drawing ---- */
 /* What each tab holds; a tab gets a dot when it holds something it did not when last looked at. */
 const HOLDS = {
+  progress: () => S.progress.tasks.filter(t => t.state === 'owner' || t.state === 'blocked').map(t => `${t.id} ${t.state} ${t.note}`),
   today: () => S.day.items.flatMap(i => [`${i.n} ${i.title}`, ...(i.late ? [`late ${i.n} ${i.by}`] : [])]),
   all: () => S.backlog.flatMap(s => s.items.map(i => i.text)),
   money: () => S.money.upcoming.filter(u => u.days <= 3).map(u => `${u.what} ${u.due}`),
@@ -359,7 +417,7 @@ function draw(focus) {
   owed = false;
   const was = document.activeElement, key = typeof focus === 'string' ? focus : was?.dataset?.key, from = was?.selectionStart, to = was?.selectionEnd, y = scrollY;
   header();
-  $('page').replaceChildren(...{today, all, sessions, money, feed}[tab()]().flat(Infinity).filter(x => x instanceof Node));
+  $('page').replaceChildren(...{progress, today, all, sessions, money, feed}[tab()]().flat(Infinity).filter(x => x instanceof Node));
   pulse(); scrollTo(0, y);
   const el = key && [...document.querySelectorAll('[data-key]')].find(e => e.dataset.key === key);
   if (!el || el === document.activeElement) return;

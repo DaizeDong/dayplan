@@ -125,6 +125,7 @@ def replace(home, text, when):
 
 def cli(argv, home, cfg):
     """`dayplan.py board <verb>`: what an agent runs."""
+    from panel import progress      # here, because it builds on this module
     ap = argparse.ArgumentParser(prog='dayplan.py board'); sub = ap.add_subparsers(dest='verb', required=True)
     a = sub.add_parser('set', help='change a few things'); a.add_argument('--stamp', help='when the sessions were looked at; default now')
     a.add_argument('--state', type=pair, action='append', default=[], metavar='NAME=STATE[:WHERE]')
@@ -137,9 +138,20 @@ def cli(argv, home, cfg):
     a = sub.add_parser('reply', help='answer a request, or say where it went')
     a.add_argument('--id', required=True); a.add_argument('--from', required=True, dest='who'); a.add_argument('--text', required=True)
     a.add_argument('--state', choices=('routed', 'answered'), default='answered')
+    a = sub.add_parser('task', help='add a work package to the progress tab, or change the given fields of one'); a.add_argument('--id', required=True)
+    for k in ('group', 'title', 'owner', 'note', 'link'): a.add_argument('--' + k)
+    a.add_argument('--state', choices=progress.STATES); a.add_argument('--gone', action='store_true', help='remove it')
+    a = sub.add_parser('log', help='one line of news for the progress tab')
+    a.add_argument('--from', required=True, dest='who'); a.add_argument('--text', required=True); a.add_argument('--task', help='also the latest word on this work package')
     sub.add_parser('show', help='a short summary')
     o = ap.parse_args(argv)
     if o.verb == 'set': print('changed' if change(home, o) else 'same')
+    elif o.verb in ('task', 'log'):
+        try:
+            if o.verb == 'log': progress.log(home, o.who, o.text, o.task)
+            else: progress.set_task(home, o.id.strip(), o.gone, **{k: getattr(o, k) for k in ('group', 'title', 'owner', 'state', 'note', 'link')})
+        except (ValueError, TimeoutError) as e: raise SystemExit(str(e))
+        print('ok')
     elif o.verb == 'import': print(f'{replace(home, sys.stdin.read(), o.stamp)} 个会话')
     elif o.verb == 'outbox':
         for q in requests(home):

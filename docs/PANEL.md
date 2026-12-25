@@ -1,6 +1,6 @@
 # The Local Panel
 
-One page in the browser with today's plan, every list, the agent sessions, the money ledger and the news. It runs on your own machine and needs nothing installed besides Python.
+One page in the browser with the progress of your agent sessions, today's plan, every list, the agent sessions, the money ledger and the news. It runs on your own machine and needs nothing installed besides Python.
 
 ## Start It
 
@@ -16,6 +16,7 @@ The page asks for the current state every 5 seconds. A change made by a chat ses
 
 | Tab | What It Holds |
 |---|---|
+| 进度 | What waits for your decision, every work package by project with its latest word and age, a score table when there is one, and the last 50 lines of news from the sessions. This tab opens first |
 | 今天 | Today's items by time. Tick, start, drop or move an item to another time. Add one, or mark a rest day. Tomorrow's plan is below when there is one |
 | 全部的事 | `backlog.md` by section. Tick a line, or put it into today. The other lists are folded below |
 | 会话 | Sessions waiting for you, what the hub is doing, a box to talk to the hub, and every session by group |
@@ -40,7 +41,7 @@ Programs that run under your own account can reach the panel. They can also read
 
 ## Config Keys
 
-Both are optional and go into `config.json`. Restart the panel after a change.
+All are optional and go into `config.json`. Restart the panel after a change.
 
 ```json
 "panel": {"port": 8765},
@@ -48,6 +49,22 @@ Both are optional and go into `config.json`. Restart the panel after a change.
 ```
 
 `board.groups` is a list of a title and a regular expression. The first match on the session name decides the group. Sessions that match none are listed under 其他.
+
+`board.stale_minutes` (default 120) is how long a running, reviewed or blocked work package may go without an update before the page marks it 旧.
+
+`board.remote` lists commands that fetch progress from other machines:
+
+```json
+"board": {"remote": [
+  {"name": "shop server", "group": "Shop", "command": ["ssh", "shop-server", "cat progress.json"], "every": 60},
+  {"name": "Suppliers", "kind": "score", "command": ["ssh", "shop-server", "cat suppliers.json"], "every": 300, "stale_minutes": 360}
+]}
+```
+
+`command` is a list of arguments and must print one JSON object. The panel runs it every `every` seconds (default 120, at least 15) for as long as it is open. `timeout` is in seconds (default 40). `"enabled": false` switches an entry off. What comes back is shown read only, with its source and age. When a pull fails the last answer stays and the reason is shown.
+
+- A progress file is `{"generated_at": "2030-01-02T19:20:00Z", "rows": [{"name", "owner", "status", "pr", "note"}]}`. `status` is one of the state words of `board task`, or 没开始, 在做, 等审, 卡住, 等你, 完成. A changed status or note also appears in the news.
+- A score file has rows with `items`: `{"items": ["price", "stock"], "rows": [{"name": "Acme", "items": {"price": {"status": "have"}}}]}`. The statuses `have`, `estimate` and `not_applicable` count as complete. A ready table works too: `{"head": [], "sum": [], "rows": [[]]}`.
 
 ## The Board Contract For Agents
 
@@ -61,6 +78,9 @@ They are in `<your folder>/board/`. The commands below create them.
 |---|---|---|
 | `sessions.json` | the hub | `{"stamp": "2030-01-02 19:20", "sessions": [{"name", "where", "state"}]}` |
 | `hub.json` | the hub | `{"doing": [["what", "now"]], "notes": {"<session name>": "one line"}}` |
+| `tasks.json` | `board task`, `board log` | Work packages by id: `{"group", "title", "owner", "state", "note", "link", "at"}` |
+| `feed.jsonl` | `board task`, `board log` | One line of news each: `{"at", "from", "text", "task"}` |
+| `remote-*.json` | the panel | The last answer of each `board.remote` command |
 | `outbox.jsonl` | the panel | One request per line: `{"id", "at", "to", "text"}`. `to` is a session name or `hub` |
 | `replies.jsonl` | any agent | One reply per line: `{"at", "re", "from", "text", "state"}`. `re` is the request id |
 
@@ -82,9 +102,23 @@ Each one starts with `python -X utf8 "<repository folder>/dayplan.py" --home "<y
 | `board outbox` | Prints pending requests, one JSON object per line. Prints nothing when there are none |
 | `board wait [--timeout S]` | Blocks until at least one request is pending, prints the pending ones and exits 0. With `--timeout`, exits 3 when nothing came. A hub that can run a command in the background uses this to be woken by a request instead of polling |
 | `board reply --id ID --from NAME --text TEXT` | Answers a request. Add `--state routed` when it was only passed on |
+| `board task --id ID` | Adds a work package or changes the given fields of one: `--group`, `--title`, `--owner`, `--state todo\|doing\|review\|blocked\|owner\|done`, `--note`, `--link`. A new one needs group, title and state. `owner` means it waits for the person. A new state or note also goes to the news. `--gone` removes it |
+| `board log --from NAME --text TEXT` | Adds a line of news. `--task ID` makes it the latest word on that work package too |
 | `board show` | Prints a short summary |
 
 One `board set` can carry many options. It prints `changed` or `same`. `set` and `import` record the current time. Use `--stamp "2030-01-02 19:20"` to record when you looked at the sessions instead. A `set` that changes nothing leaves the time alone unless `--stamp` is given.
+
+### Reporting Progress
+
+Each session reports its own work, one sentence after each finished step:
+
+```text
+board task --id beans --group "Coffee Shop" --title "Change the beans" --owner "shop till" --state doing
+board log --from "shop till" --task beans --text "The samples arrived"
+board task --id beans --state done --note "New blend is on sale"
+```
+
+A session that cannot run these commands sends the sentence to the hub, which records it with `board log`.
 
 ### A Hub Loop
 
