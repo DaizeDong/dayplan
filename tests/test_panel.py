@@ -30,7 +30,7 @@ try:
     assert ask('/api/ping') == (200, {'dayplan': True, 'home': server.tag_of(home)}) and server.running(port, home)
     assert not server.running(port, home / 'another person')      # a panel for another folder is not ours
     s = state()
-    assert {'now', 'day', 'tomorrow', 'backlog', 'lists', 'news', 'changes', 'sources', 'board'} <= set(s) and not s['day']['exists']
+    assert {'now', 'day', 'tomorrow', 'backlog', 'lists', 'news', 'changes', 'sources', 'board', 'money'} <= set(s) and not s['day']['exists']
     assert '<html' in ask('/')[1] and ask('/nope')[0] == 404 and ask('/../config.json')[0] == 404
 
     # today
@@ -83,5 +83,7 @@ try:
     assert any(done and t == line + '（改过）' for _, _, done, t in days.backlog())
     (home / 'board' / 'sessions.json').write_text('{"sessions": [{"where": "x"}, 7, {"name": "shop-ok", "state": 5}]}', encoding='utf-8')
     s = state(); assert s['day']['exists'] and [g['sessions'][0]['name'] for g in s['board']['groups']] == ['shop-ok']
-    print('ok: today, backlog, news, board, refusals, review fixes')
+    (home / 'money').mkdir(); (home / 'money' / 'owners.json').write_text('[{"owner": "mine"}]', encoding='utf-8')      # a bad rule file leaves the plan up too
+    s = state(); assert s['day']['exists'] and 'owners.json' in s['money']['error']
+    print('ok: today, backlog, news, board, refusals, review fixes, money')
 finally: srv.shutdown(); srv.server_close(); shutil.rmtree(tmp, ignore_errors=True)

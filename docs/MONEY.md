@@ -81,6 +81,31 @@ The first rule that fits decides. An entry that fits no rule is `unsure`. Do not
 
 A rule with another key or another owner stops `money show` with a message. Without the file every entry is `unsure`.
 
+## Every Day, And In The Panel
+
+Add one entry to `"sources"` in `config.json`. Once a day it runs `money sync`, and it reports the payments that fall due within `days` (default 7) so they reach your lists. Balances and spending are never reported to the model.
+
+```json
+{"id": "money", "use": "money", "title": "Payments due", "days": 7}
+```
+
+The panel has a tab 钱 that shows what falls due, the last known balances, this month by kind and the largest spending, for one owner or for all. Two optional files in `<your folder>/money/` feed it. You or an agent keep them by hand.
+
+`upcoming.json` lists what you have to pay. With `"every": "month"` an entry returns each month on the day of its `due`. Without it the entry is shown from 45 days before until a week after its day.
+
+```json
+[
+  {"what": "Rent", "due": "2030-02-01", "every": "month", "amount": 900, "currency": "USD", "owner": "personal"},
+  {"what": "Car insurance", "due": "2030-03-15"}
+]
+```
+
+`accounts.json` gives an institution a display name. Other keys are yours to use, such as notes on what is still missing.
+
+```json
+{"accounts": [{"id": "venmo", "name": "Venmo"}]}
+```
+
 ## Add A Parser
 
 1. Run `money sync` and look at the subjects that were not recognised. For a new institution, read a few of its notices.

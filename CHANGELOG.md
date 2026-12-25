@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.6.0] - 2026-12-24
+
+### Added
+
+- The panel has a tab 钱: payments that fall due, last known balances, this month by kind and the largest spending, for one owner or all.
+- `money` source: books the ledger once a day and reports payments that fall due soon. `money/upcoming.json` lists them.
+
 ## [0.5.0] - 2026-12-24
 
 ### Added

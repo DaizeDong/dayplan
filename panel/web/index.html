@@ -75,6 +75,9 @@ details details .sess { padding-left: 0; }
 .badge.requires_action, .badge.wait { color: var(--soon); } .badge.working, .badge.shell, .badge.answered { color: var(--go); }
 .sess form { grid-column: 1 / -1; }
 .replies { margin: 4px 0 0; padding-left: 12px; border-left: 2px solid var(--line); }
+.money { display: grid; grid-template-columns: minmax(0, 1.4fr) minmax(0, 1.6fr) minmax(0, 1fr); gap: 2px 12px; padding: 6px 0; border-top: 1px solid var(--line); }
+.money .num { font-variant-numeric: tabular-nums; }
+button[aria-pressed=true] { color: var(--text); border-color: var(--go); }
 .source { display: grid; grid-template-columns: minmax(0, 1fr) 110px minmax(0, 1.6fr); gap: 2px 12px; padding: 6px 0; border-top: 1px solid var(--line); }
 @media (max-width: 640px) {
   #next { justify-content: flex-start; flex-basis: 100%; }
@@ -100,11 +103,13 @@ details details .sess { padding-left: 0; }
 <script>
 'use strict';
 const $ = id => document.getElementById(id);
-const TABS = [['today', '今天'], ['all', '全部的事'], ['sessions', '会话'], ['feed', '动态']];
+const TABS = [['today', '今天'], ['all', '全部的事'], ['sessions', '会话'], ['money', '钱'], ['feed', '动态']];
+const KINDS = {spend: '支出', income: '收入', transfer_in: '转入', transfer_out: '转出', fee: '手续费', refund: '退款', trade: '兑换'};
+const OWNERS = [['all', '全部'], ['personal', '个人'], ['business', '生意'], ['unsure', '还没分']];
 const LISTS = [['agent', '代理替你办的事'], ['agenda', '开会要点'], ['someday', '以后再说'], ['hold', '待核实'], ['ruled_out', '不归你或已失效']];
 const STATE = {requires_action: '等你', working: '在干活', shell: '在跑命令', idle: '空闲', offline: '离线'};
 let S = null;                                             // the last state
-const ui = {draft: {}, open: {}, edit: null, talk: null};  // what the person has typed, unfolded and opened; survives a redraw
+const ui = {draft: {}, open: {}, edit: null, talk: null, owner: 'all'};  // what the person has typed, unfolded and opened; survives a redraw
 
 /* Every text of the state goes in as a text node: lines come from other people's messages. */
 function h(tag, props, ...kids) {
@@ -281,6 +286,30 @@ function sessions() {
     b.requests.length > 0 && [h('h2', null, '留过的话'), b.requests.map(request)]];
 }
 
+/* ---- 钱 ---- */
+const cash = (x, c) => x.toLocaleString('en-US', {minimumFractionDigits: 2, maximumFractionDigits: /^(USD|EUR|CNY|USDC|USDT)$/.test(c) ? 2 : 8}) + ' ' + c;
+function money() {
+  const m = S.money, own = ui.owner, mine = x => own === 'all' || x.owner === own, part = m.months[own] || {totals: [], spend: []};
+  const kinds = Object.keys(KINDS).map(k => [k, part.totals.filter(t => t.name === k)]).filter(([, ts]) => ts.length);
+  const line = (a, b, c) => h('div', {class: 'money'}, h('span', null, a), h('span', {class: 'num'}, b), h('span', {class: 'faint'}, c));
+  const balances = m.balances.filter(mine), due = m.upcoming.filter(mine);
+  return [
+    m.error && h('div', {class: 'empty late'}, m.error),
+    h('h2', null, '看谁的', h('span', {class: 'side'}, OWNERS.map(([id, name]) =>
+      btn(name, 'own:' + id, () => { ui.owner = id; draw('own:' + id); }, {'aria-pressed': String(id === own)})))),
+    h('h2', null, '接下来要付'),
+    due.length ? due.map(u => line(u.what, u.amount ? cash(u.amount, u.currency) : '', h('span', {class: u.days < 0 ? 'late' : u.days <= 3 ? 'soon' : null},
+      `${u.due.slice(5)}　${u.days < 0 ? `过了 ${-u.days} 天` : u.days ? `还有 ${u.days} 天` : '今天'}`))) : h('div', {class: 'empty'}, '没有登记要付的'),
+    h('h2', null, '账户余额', h('span', {class: 'faint'}, '通知里最近写明的')),
+    balances.length ? balances.map(b => line([b.name, b.account && h('span', {class: 'faint'}, ' ' + b.account)], cash(b.amount, b.currency), `${b.at.slice(5, 10)}　${b.memo}`))
+      : h('div', {class: 'empty'}, '还没有哪个账户报过余额'),
+    h('h2', null, '这个月进出', h('span', {class: 'faint'}, m.month)),
+    kinds.length ? kinds.map(([k, ts]) => line(KINDS[k], ts.map(t => cash(t.amount, t.currency)).join('，'), '')) : h('div', {class: 'empty'}, '这个月还没有记录'),
+    h('h2', null, '花在哪'),
+    part.spend.length ? part.spend.map(s => line(s.name || '通知没写', cash(s.amount, s.currency), '')) : h('div', {class: 'empty'}, '这个月还没有支出记录'),
+    h('p', {class: 'faint'}, m.entries ? `账本共 ${m.entries} 笔，最新一笔 ${stampOf(m.last)}。只含有通知的收支，不换算币种，转账两头各记一次。` : '账本是空的：先运行 money sync。')];
+}
+
 /* ---- 动态 ---- */
 function feed() {
   const news = S.news.trim();
@@ -303,6 +332,7 @@ function feed() {
 const HOLDS = {
   today: () => S.day.items.flatMap(i => [`${i.n} ${i.title}`, ...(i.late ? [`late ${i.n} ${i.by}`] : [])]),
   all: () => S.backlog.flatMap(s => s.items.map(i => i.text)),
+  money: () => S.money.upcoming.filter(u => u.days <= 3).map(u => `${u.what} ${u.due}`),
   sessions: () => [...S.board.waiting, ...S.board.requests.flatMap(q => q.replies.map(r => `${q.id} ${r.at} ${r.state}`))],
   feed: () => [...(S.news.trim() ? [S.news] : []), ...S.changes, ...S.sources.filter(s => s.problem).map(s => s.id + s.problem)],
 };
@@ -329,7 +359,7 @@ function draw(focus) {
   owed = false;
   const was = document.activeElement, key = typeof focus === 'string' ? focus : was?.dataset?.key, from = was?.selectionStart, to = was?.selectionEnd, y = scrollY;
   header();
-  $('page').replaceChildren(...{today, all, sessions, feed}[tab()]().flat(Infinity).filter(x => x instanceof Node));
+  $('page').replaceChildren(...{today, all, sessions, money, feed}[tab()]().flat(Infinity).filter(x => x instanceof Node));
   pulse(); scrollTo(0, y);
   const el = key && [...document.querySelectorAll('[data-key]')].find(e => e.dataset.key === key);
   if (!el || el === document.activeElement) return;

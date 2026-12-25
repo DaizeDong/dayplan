@@ -97,7 +97,7 @@ python -X utf8 tests/run_demo.py codex                             the whole loo
 The lists say what is open. The day plan says what you do today: a few items, each with a time, in `days/<date>.json` beside the lists. Three things show it and all three change the same files, so a tick in one appears in the others:
 
 - **The overlay** (`overlay`): one line that stays on top of the desktop with the current item and the time left. Click to see the whole day and tick. It warns thirty minutes before an item is due. Windows only.
-- **The panel** (`panel --open`): a page served to this computer only. Four tabs: today, every list, the agent sessions, and what changed. You can tick, add, move a time, pull a backlog line into today, and leave a request for any agent session. [docs/PANEL.md](docs/PANEL.md) has the details and the contract agents use to report to the board.
+- **The panel** (`panel --open`): a page served to this computer only. Five tabs: today, every list, the agent sessions, money, and what changed. You can tick, add, move a time, pull a backlog line into today, and leave a request for any agent session. [docs/PANEL.md](docs/PANEL.md) has the details and the contract agents use to report to the board.
 - **The chat hook** (`hook`): every Claude Code session you type in is told today's plan, asks for one when there is none, and records what you say with the `day` commands. [docs/CLAUDE_CODE.md](docs/CLAUDE_CODE.md) has the setup.
 
 When to run `sync`:
@@ -114,7 +114,7 @@ Which model: `"runner"` in `config.json`, one entry or a list tried in order.
 "runner": {"use": "command", "argv": ["my-llm", "--json"]}
 ```
 
-Shipped sources: `gmail`, `telegram`, `mstodo`, `reminders_github`, `github_notifications`, `android_phone` (texts and calls), `android_calendar` (the phone's own calendar, repeating events expanded), `android_screen` (when the phone was put down and picked up, a guess at sleep), `openreview`, `health_connect`, `folder`, and `command` for any program.
+Shipped sources: `gmail`, `telegram`, `mstodo`, `reminders_github`, `github_notifications`, `android_phone` (texts and calls), `android_calendar` (the phone's own calendar, repeating events expanded), `money` (books the money ledger once a day and reports payments that fall due), `android_screen` (when the phone was put down and picked up, a guess at sleep), `openreview`, `health_connect`, `folder`, and `command` for any program.
 
 ## Private Readers
 

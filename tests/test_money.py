@@ -1,5 +1,5 @@
 """Bookkeeping from made up notices, offline: python -X utf8 tests/test_money.py"""
-import contextlib, io, pathlib, shutil, sys, tempfile
+import contextlib, datetime as dt, io, pathlib, shutil, sys, tempfile
 from email.message import EmailMessage
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent
@@ -64,11 +64,20 @@ try:
     (home / 'money' / 'owners.json').write_text('[{"owner": "business", "institution": "binance", "min": 100}, {"owner": "personal", "counterparty": "(?i)^chen "}]', encoding='utf-8')
     got = {(e['institution'], e['amount']): e['owner'] for e in ledger.owned(home)}
     assert got['binance', 250.5] == 'business' and got['binance', 30] == 'unsure' and got['venmo', 1012.5] == 'personal', got
+    # the panel's view of January 2030, and the daily source: it books, and reports only what falls due soon
+    (home / 'money' / 'accounts.json').write_text('{"accounts": [{"id": "bofa", "name": "Acme Bank"}]}', encoding='utf-8')
+    (home / 'money' / 'upcoming.json').write_text('[{"what": "Rent", "due": "2029-06-30", "every": "month", "amount": 900, "currency": "USD"}, {"what": "Old", "due": "2029-01-01"}]', encoding='utf-8')
+    v = ledger.view(home, dt.datetime(2030, 1, 31))
+    assert v['balances'][0]['name'] == 'Acme Bank' and v['upcoming'] == [{'what': 'Rent', 'due': '2030-02-28', 'days': 28, 'amount': 900, 'currency': 'USD', 'owner': 'unsure'}], v
+    assert {'name': 'spend', 'currency': 'USD', 'amount': 1032.64} in v['months']['all']['totals'] and v['months']['personal']['spend'][0]['name'] == 'Chen Example', v
+    from core import plugins
+    from sources import money as source
+    assert source.collect(0, {'days': 40000}, plugins.Ctx(home, cfg)).endswith('要付：Rent，900.00 USD') and ledger.path(home).read_bytes() == before
     assert 'Chen Example' not in run('show', '--days', '36500', '--owner', 'business') and ledger.path(home).read_bytes() == before
 
     def broken(*a, **k): raise RuntimeError('no login')
     mail.fetch = broken      # a mailbox that cannot be read must not cost the ledger
     try: run('rebuild'); raise AssertionError('no error')
     except SystemExit: assert ledger.path(home).read_bytes() == before
-    print('ok: parsers, refusals, no double booking, summary, owners, failed rebuild')
+    print('ok: parsers, refusals, no double booking, summary, owners, panel view, daily source, failed rebuild')
 finally: shutil.rmtree(home, ignore_errors=True)

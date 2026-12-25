@@ -53,6 +53,49 @@ def owned(home):
     return [{**e, 'owner': owner(e, rs)} for e in read(home)]
 
 
+def side(home, name, default):
+    """A file the person or an agent keeps beside the ledger: accounts.json, upcoming.json."""
+    f = pathlib.Path(home) / 'money' / name
+    return json.loads(f.read_text(encoding='utf-8')) if f.exists() else default
+
+
+def upcoming(home, today, days=45):
+    """Payments from upcoming.json that fall due within `days`, soonest first. One with "every": "month" comes
+    back each month on the day of its `due`; a single one stays listed for a week after its day, then goes."""
+    out = []
+    for u in side(home, 'upcoming.json', []):
+        due = dt.date.fromisoformat(u['due'])
+        if u.get('every') == 'month' and due < today:
+            y, m = divmod(today.year * 12 + today.month - 1 + (due.day < today.day), 12); m += 1      # this month, or the next when the day has passed
+            last = (dt.date(y + m // 12, m % 12 + 1, 1) - dt.timedelta(days=1)).day
+            due = dt.date(y, m, min(due.day, last))
+        if -7 <= (due - today).days <= days:
+            out.append({'what': str(u['what']), 'due': str(due), 'days': (due - today).days, 'amount': u.get('amount'), 'currency': u.get('currency', ''),
+                        'owner': u.get('owner') if u.get('owner') in OWNERS else 'unsure'})
+    return sorted(out, key=lambda u: u['due'])
+
+
+def view(home, now=None):
+    """What the panel shows: the last known balance of every account, this month by owner, and what falls due."""
+    now = now or dt.datetime.now(); month = now.strftime('%Y-%m')
+    entries = sorted(owned(home), key=lambda e: e['at'])
+    names = {a['id']: a.get('name') or a['id'] for a in side(home, 'accounts.json', {}).get('accounts', [])}
+    balances, months = {}, {o: (collections.Counter(), collections.Counter()) for o in ('all', *OWNERS)}
+    for e in entries:
+        if e['kind'] == 'balance': balances[e['institution'], e['account']] = e; continue
+        if e['at'][:7] != month: continue
+        for o in ('all', e['owner']):
+            months[o][0][e['kind'], e['currency']] += e['amount']
+            if e['kind'] == 'spend': months[o][1][e['counterparty'] or '', e['currency']] += e['amount']
+    row = lambda key, v: {'name': key[0], 'currency': key[1], 'amount': round(v, 8)}
+    return {'month': month, 'entries': len(entries), 'last': entries[-1]['at'] if entries else None,
+            'balances': [{'name': names.get(e['institution'], e['institution']), 'account': e['account'], 'amount': e['amount'], 'currency': e['currency'],
+                          'at': e['at'], 'memo': e['memo'], 'owner': e['owner']} for e in balances.values()],
+            'months': {o: {'totals': [row(k, v) for kind in KINDS for k, v in sorted(t.items()) if k[0] == kind],
+                           'spend': [row(k, v) for k, v in s.most_common(10)]} for o, (t, s) in months.items()},
+            'upcoming': upcoming(home, now.date())}
+
+
 def fresh(entries, known=()):
     """The entries whose ref is not known yet, each once. One mail may hold several entries, told apart by id."""
     known, seen, out = set(known), set(), []

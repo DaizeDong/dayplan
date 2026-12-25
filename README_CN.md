@@ -97,7 +97,7 @@ python -X utf8 tests/run_demo.py codex                            用一个虚�
 清单说的是有哪些事没办完。每日计划说的是今天做哪几件，每件带一个时间，放在清单旁边的 `days/<日期>.json`。有三样东西显示它，改的是同一批文件，所以在一处打勾，另外两处跟着变：
 
 - **悬浮条**（`overlay`）：桌面上置顶的一行，显示现在该做的事和剩余时间。点一下展开当天全部并可以打勾，到点前 30 分钟提醒。只支持 Windows。
-- **面板**（`panel --open`）：只对本机开放的一个网页，四栏：今天、全部的事、会话、动态。可以打勾、加事、改时间、把清单里的一条拉进今天，也可以给任意一个 agent 会话留言。细节和 agent 往面板上报的约定见 [docs/PANEL.md](docs/PANEL.md)。
+- **面板**（`panel --open`）：只对本机开放的一个网页，五栏：今天、全部的事、会话、钱、动态。可以打勾、加事、改时间、把清单里的一条拉进今天，也可以给任意一个 agent 会话留言。细节和 agent 往面板上报的约定见 [docs/PANEL.md](docs/PANEL.md)。
 - **聊天钩子**（`hook`）：你在哪个 Claude Code 会话里打字，那个会话就知道今天的计划；没有计划时它会先提一个，你说的话它用 `day` 命令记下来。配置方法见 [docs/CLAUDE_CODE.md](docs/CLAUDE_CODE.md)。
 
 什么时候跑 `sync`：
@@ -114,7 +114,7 @@ python -X utf8 tests/run_demo.py codex                            用一个虚�
 "runner": {"use": "command", "argv": ["my-llm", "--json"]}
 ```
 
-自带的信息源：`gmail`、`telegram`、`mstodo`、`reminders_github`、`github_notifications`、`android_phone`（短信和通话）、`android_calendar`（手机自带的日历，重复的安排会展开）、`android_screen`（几点放下手机、几点拿起，用来估计作息）、`openreview`、`health_connect`、`folder`，以及接任意程序的 `command`。
+自带的信息源：`gmail`、`telegram`、`mstodo`、`reminders_github`、`github_notifications`、`android_phone`（短信和通话）、`money`（每天记一次账，并报出快到期要付的钱）、`android_calendar`（手机自带的日历，重复的安排会展开）、`android_screen`（几点放下手机、几点拿起，用来估计作息）、`openreview`、`health_connect`、`folder`，以及接任意程序的 `command`。
 
 ## 私有读取器
 

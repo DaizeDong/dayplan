@@ -1,4 +1,4 @@
-"""The local panel: one page with today's plan, every list, the agent sessions and the news.
+"""The local panel: one page with today's plan, every list, the agent sessions, the money ledger and the news.
 
     python -X utf8 dayplan.py --home <your folder> panel [--open] [--port N]
 
@@ -10,6 +10,7 @@ cannot send without a permission this server never gives.
 import hashlib, argparse, datetime as dt, http.client, http.server, json, os, pathlib, re, shutil, socket, subprocess, sys, threading, webbrowser
 
 from core.day import STATES, WEEK, Days, save_text
+from money import ledger
 from panel import board
 
 HERE = pathlib.Path(__file__).resolve().parent
@@ -67,6 +68,12 @@ class Panel:
         except Exception as e:
             return {'stamp': '', 'counts': {}, 'waiting': [], 'groups': [], 'hub': [], 'requests': [], 'error': f'会话数据读不出来：{type(e).__name__} {str(e)[:80]}'}
 
+    def money(self, now):
+        """The money tab, or an empty one that says what is wrong: a bad rule file must not take the plan down with it."""
+        try: return ledger.view(self.home, now.replace(tzinfo=None))
+        except Exception as e:
+            return {'month': '', 'entries': 0, 'last': None, 'balances': [], 'months': {}, 'upcoming': [], 'error': f'账本读不出来：{type(e).__name__} {str(e)[:120]}'}
+
     def day(self, d, now):
         plan = self.days.load(d); items = []
         dropped = [i for i in (plan or {}).get('items', []) if i['state'] == 'dropped']
@@ -92,7 +99,7 @@ class Panel:
                 'news': text_of(self.home / 'news.md'), 'changes': lines('changes.md')[:CHANGES],
                 'sources': [{'id': s['id'], 'title': s.get('title') or s['id'], 'use': s['use'], 'last': when(marks.get(s['id'])),
                              'problem': problems.get(s['id'], '').split('：', 1)[-1]} for s in self.cfg.get('sources', []) if s.get('enabled', True)],
-                'board': self.board(), 'version': self.version}
+                'board': self.board(), 'money': self.money(now), 'version': self.version}
 
     # changes, one method per address
     def do_day(self, b):

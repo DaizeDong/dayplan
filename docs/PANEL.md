@@ -1,6 +1,6 @@
 # The Local Panel
 
-One page in the browser with today's plan, every list, the agent sessions and the news. It runs on your own machine and needs nothing installed besides Python.
+One page in the browser with today's plan, every list, the agent sessions, the money ledger and the news. It runs on your own machine and needs nothing installed besides Python.
 
 ## Start It
 
@@ -19,6 +19,7 @@ The page asks for the current state every 5 seconds. A change made by a chat ses
 | 今天 | Today's items by time. Tick, start, drop or move an item to another time. Add one, or mark a rest day. Tomorrow's plan is below when there is one |
 | 全部的事 | `backlog.md` by section. Tick a line, or put it into today. The other lists are folded below |
 | 会话 | Sessions waiting for you, what the hub is doing, a box to talk to the hub, and every session by group |
+| 钱 | What falls due, the last known balance of each account, this month by kind, and where it was spent. Buttons pick whose money is shown. It only reads: [MONEY.md](MONEY.md) |
 | 动态 | Unread news, the newest changes to the lists, and when each source was last read |
 
 A line picked for today stays linked to its backlog line. Ticking one ticks the other. A dot on a tab means it holds something new since you last looked. News stays until you press 知道了. A chat session that reads the news also clears it.
