@@ -98,7 +98,7 @@ class Panel:
         lines = lambda name: [m[1] for m in map(LINE.match, text_of(root / name).splitlines()) if m]
         marks, problems = json_of(self.home / 'collect.json'), json_of(self.home / 'problems.json')
         when = lambda t: dt.datetime.fromtimestamp(t).isoformat(timespec='seconds') if t else None
-        return {'now': now.isoformat(), 'day': today, 'tomorrow': self.day(d + dt.timedelta(days=1), now),
+        return {'now': now.isoformat(), 'day': today, 'day_start': self.days.start, 'tomorrow': self.day(d + dt.timedelta(days=1), now),
                 'backlog': [{'section': s, 'items': its} for s, its in sections.items()],
                 'lists': {k: lines(f) for k, f in LISTS.items()},
                 'news': text_of(self.home / 'news.md'), 'changes': lines('changes.md')[:CHANGES],
@@ -132,6 +132,11 @@ class Panel:
         text = str(b.get('text') or '').strip()
         if not text: raise ValueError('还没写内容')
         return {'id': board.say(self.home, need(b, 'to'), text)}
+
+    def do_ask(self, b):
+        """One click on an ask, or on what an agent decided: yes or no, with a sentence when the person wrote one."""
+        if b.get('say') not in ('yes', 'no'): raise ValueError('不认识这个操作')
+        progress.answer(self.home, str(b.get('id') or ''), b['say'] == 'yes', b.get('text'))
 
     def do_news(self, b):
         """The person has seen the news. With `text` (what the page showed) only that part goes: more may have come since."""
@@ -185,7 +190,7 @@ class Handler(http.server.BaseHTTPRequestHandler):
         if not self.known_host() or self.headers.get('X-Dayplan') != '1' or kind != 'application/json':
             return self.reply(403, {'error': '只接受面板自己的请求'})
         p = self.server.panel
-        act = {'/api/day': p.do_day, '/api/backlog': p.do_backlog, '/api/say': p.do_say, '/api/news': p.do_news}.get(self.path)
+        act = {'/api/day': p.do_day, '/api/backlog': p.do_backlog, '/api/say': p.do_say, '/api/ask': p.do_ask, '/api/news': p.do_news}.get(self.path)
         if not act: return self.reply(404, {'error': '没有这个地址'})
         try: body = json.loads(raw)
         except (ValueError, RecursionError): body = None

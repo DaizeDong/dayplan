@@ -1,5 +1,18 @@
 # Changelog
 
+## [0.8.0] - 2026-12-25
+
+### Changed
+
+- An agent can no longer park anything it likes on the person. `board task --state owner` is refused unless it says what is needed (`--need nod` or `source`), what the agent suggests and by when. Past that time the agent goes ahead, unless the ask says `--silent wait`. `docs/PANEL.md` has the four steps to go through before asking.
+- The tab 进度 shows three asks at a time, soonest first, each with buttons: 照建议办, 不同意, or a sentence. The answer reaches the owning session through the outbox.
+- What an agent settled without the person is listed under 替你定了的 and can be overturned there.
+- Dropped items of today are folded away.
+
+### Added
+
+- `board asks [--due]`: the open asks, or only those whose time has come.
+
 ## [0.7.0] - 2026-12-24
 
 ### Added

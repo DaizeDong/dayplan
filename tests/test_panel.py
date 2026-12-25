@@ -72,6 +72,13 @@ try:
     run('log', '--from', 'shop till', '--text', '样品到了', '--task', 'beans')
     p = state()['progress']; t = p['tasks'][0]
     assert (t['title'], t['state'], t['note']) == ('换豆子', 'doing', '样品到了') and p['feed'][0]['text'] == '样品到了' and len(p['feed']) == 2
+    # asking the person: refused unless it says what is needed, what is suggested and by when; one click answers it and tells its session
+    try: run('task', '--id', 'beans', '--state', 'owner'); raise AssertionError('an ask without a suggestion was taken')
+    except SystemExit as e: assert '--suggest' in str(e) and state()['progress']['tasks'][0]['state'] == 'doing'
+    run('task', '--id', 'beans', '--state', 'owner', '--need', 'nod', '--suggest', '换成深烘', '--by', '2099-01-02 22:00')
+    assert json.loads(run('asks'))['suggest'] == '换成深烘' and run('asks', '--due') == '' and ask('/api/ask', {'id': 'beans', 'say': 'yes'})[0] == 200
+    t = state()['progress']['tasks'][0]
+    assert (t['state'], t['answer']) == ('doing', '照建议办') and 'beans' in json.loads(run('outbox'))['text'] and run('asks') == ''
     # another machine: what its command prints is shown read only, and a failure keeps the last answer and says so
     far = home / 'far.json'; far.write_text(json.dumps({'generated_at': '2030-01-02T00:00:00Z', 'rows': [{'name': '修门', 'owner': 'far', 'status': '等审', 'pr': 'shop #1', 'note': ''}]}), encoding='utf-8')
     cfg['board']['remote'] = [{'name': '远处', 'command': [sys.executable, '-c', 'import sys; print(open(sys.argv[1]).read())', str(far)]}]
@@ -98,5 +105,5 @@ try:
     s = state(); assert s['day']['exists'] and [g['sessions'][0]['name'] for g in s['board']['groups']] == ['shop-ok']
     (home / 'money').mkdir(); (home / 'money' / 'owners.json').write_text('[{"owner": "mine"}]', encoding='utf-8')      # a bad rule file leaves the plan up too
     s = state(); assert s['day']['exists'] and 'owners.json' in s['money']['error']
-    print('ok: today, backlog, news, board, refusals, review fixes, money')
+    print('ok: today, backlog, news, board, asks, refusals, review fixes, money')
 finally: srv.shutdown(); srv.server_close(); shutil.rmtree(tmp, ignore_errors=True)

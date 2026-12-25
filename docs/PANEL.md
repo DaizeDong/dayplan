@@ -16,8 +16,8 @@ The page asks for the current state every 5 seconds. A change made by a chat ses
 
 | Tab | What It Holds |
 |---|---|
-| 进度 | What waits for your decision, every work package by project with its latest word and age, a score table when there is one, and the last 50 lines of news from the sessions. This tab opens first |
-| 今天 | Today's items by time. Tick, start, drop or move an item to another time. Add one, or mark a rest day. Tomorrow's plan is below when there is one |
+| 进度 | The few things that wait for one word from you, each with a button. Then what was settled without you, every work package by project with its latest word and age, a score table when there is one, and the last 50 lines of news from the sessions. This tab opens first |
+| 今天 | Today's items by time. Tick, start, drop or move an item to another time. Add one, or mark a rest day. Dropped items are folded away. Tomorrow's plan is below when there is one |
 | 全部的事 | `backlog.md` by section. Tick a line, or put it into today. The other lists are folded below |
 | 会话 | Sessions waiting for you, what the hub is doing, a box to talk to the hub, and every session by group |
 | 钱 | What falls due, the last known balance of each account, this month by kind, and where it was spent. Buttons pick whose money is shown. It only reads: [MONEY.md](MONEY.md) |
@@ -78,7 +78,7 @@ They are in `<your folder>/board/`. The commands below create them.
 |---|---|---|
 | `sessions.json` | the hub | `{"stamp": "2030-01-02 19:20", "sessions": [{"name", "where", "state"}]}` |
 | `hub.json` | the hub | `{"doing": [["what", "now"]], "notes": {"<session name>": "one line"}}` |
-| `tasks.json` | `board task`, `board log` | Work packages by id: `{"group", "title", "owner", "state", "note", "link", "at"}` |
+| `tasks.json` | `board task`, `board log` | Work packages by id: `{"group", "title", "owner", "state", "note", "link", "at"}`. An ask also has `{"need", "suggest", "by", "silent", "tried"}`, and after the person's word `{"answer", "answered"}` |
 | `feed.jsonl` | `board task`, `board log` | One line of news each: `{"at", "from", "text", "task"}` |
 | `remote-*.json` | the panel | The last answer of each `board.remote` command |
 | `outbox.jsonl` | the panel | One request per line: `{"id", "at", "to", "text"}`. `to` is a session name or `hub` |
@@ -102,7 +102,8 @@ Each one starts with `python -X utf8 "<repository folder>/dayplan.py" --home "<y
 | `board outbox` | Prints pending requests, one JSON object per line. Prints nothing when there are none |
 | `board wait [--timeout S]` | Blocks until at least one request is pending, prints the pending ones and exits 0. With `--timeout`, exits 3 when nothing came. A hub that can run a command in the background uses this to be woken by a request instead of polling |
 | `board reply --id ID --from NAME --text TEXT` | Answers a request. Add `--state routed` when it was only passed on |
-| `board task --id ID` | Adds a work package or changes the given fields of one: `--group`, `--title`, `--owner`, `--state todo\|doing\|review\|blocked\|owner\|done`, `--note`, `--link`. A new one needs group, title and state. `owner` means it waits for the person. A new state or note also goes to the news. `--gone` removes it |
+| `board task --id ID` | Adds a work package or changes the given fields of one: `--group`, `--title`, `--owner`, `--state todo\|doing\|review\|blocked\|owner\|done`, `--note`, `--link`. A new one needs group, title and state. `owner` makes it an ask and needs more: see Asking The Person. A new state or note also goes to the news. `--gone` removes it |
+| `board asks [--due]` | Prints the asks nobody has answered, one JSON object per line, soonest first. With `--due`, only those whose time has come and that do not wait for the person |
 | `board log --from NAME --text TEXT` | Adds a line of news. `--task ID` makes it the latest word on that work package too |
 | `board show` | Prints a short summary |
 
@@ -119,6 +120,33 @@ board task --id beans --state done --note "New blend is on sale"
 ```
 
 A session that cannot run these commands sends the sentence to the hub, which records it with `board log`.
+
+### Asking The Person
+
+The person's attention is the scarcest thing on the board. The page shows three asks at a time, so an ask must be worth one of those places. Go through these steps before you ask:
+
+1. **Do it yourself when it can be undone.** Nothing is spent, nothing is sent to other people, no data is deleted: follow your own suggestion and report it with `board log`.
+2. **Look for missing facts yourself:** files, mail, chat history, other sessions. When they are nowhere, ask where they are, not what they are.
+3. **Work for the person's own hands does not belong here.** It goes into their lists, where the day plan picks it up.
+4. **Ask for a rule, not for every row.** Twelve rows that follow from one rule are one ask.
+
+What is left becomes an ask. `board task` refuses `--state owner` without these:
+
+| Option | Meaning |
+|---|---|
+| `--need nod` | You want a yes or a no |
+| `--need source` | You want to know where something is. Needs `--tried "where you looked"` |
+| `--suggest TEXT` | What you would do. For `source`: what you do without the answer |
+| `--by "01-03 22:00"` | When you go ahead. A year in front is optional |
+| `--silent wait` | Never go ahead without the person. Use it when money is spent, when there is no way back, or when something goes out to other people. The default is `go` |
+
+```text
+board task --id beans --state owner --need nod --suggest "Take the dark roast" --by "01-03 22:00" --note "Costs 3 cents more per cup"
+```
+
+The person answers with one click on 照建议办 or 不同意, or with a sentence. The answer is kept on the work package as `answer`, its state turns to `doing`, and a request for the session in `owner` is left in the outbox. Without `owner` it goes to `hub`.
+
+When the time in `--by` has passed with no answer, the ask leaves the person's box. `board asks --due` lists these: the session carries out its suggestion and sets a new state. The page keeps such a work package under 替你定了的 with a 推翻 button, which sends a request like any other answer. Only work packages on this machine can ask. A session elsewhere asks through the hub.
 
 ### A Hub Loop
 
@@ -156,6 +184,8 @@ board reply --id 0102-192455-3fa2 --from hub --text "Passed to shop till" --stat
 ```text
 board reply --id 0102-192455-3fa2 --from "shop till" --text "The price is 12 now" --state answered
 ```
+
+6. Run `board asks --due` and tell each owner that its time has come.
 
 `board outbox` stops printing a request after its first reply. Keep the ids of routed requests until they are answered.
 

@@ -85,6 +85,8 @@ button[aria-pressed=true] { color: var(--text); border-color: var(--go); }
 .pack.owner .state, .count.owner, .pack.review .state, .count.review { color: var(--soon); } .pack.todo .title, .pack.done .title { color: var(--dim); }
 .counts { display: flex; flex-wrap: wrap; gap: 0 12px; margin-left: auto; font-weight: 400; font-size: 12.5px; }
 .yours { margin-top: 14px; padding: 0 14px 6px; border: 1px solid var(--soon); border-radius: 8px; background: var(--box); } .yours h2 { margin-top: 10px; }
+.yours.calm { border-color: var(--line); } .yours + details { margin-top: 10px; border-top: 0; }
+.ask .when { width: 62px; } .ask .suggest { margin: 2px 0; } .ask details { border: 0; margin: 0; } .ask summary { padding: 2px 0; color: var(--faint); font-size: 12.5px; }
 .old { color: var(--soon); font-size: 12.5px; }
 .news { display: grid; grid-template-columns: 84px minmax(0, 190px) minmax(0, 1fr); gap: 2px 12px; padding: 5px 0; border-top: 1px solid var(--line); }
 .scores { display: grid; grid-template-columns: repeat(auto-fit, minmax(84px, 1fr)); gap: 8px; padding: 6px 0 10px; } .num { font-variant-numeric: tabular-nums; }
@@ -93,6 +95,7 @@ button[aria-pressed=true] { color: var(--text); border-color: var(--go); }
 @media (max-width: 640px) {
   #next { justify-content: flex-start; flex-basis: 100%; }
   .task { flex-wrap: wrap; } .task .acts { width: 100%; padding-left: 88px; } .task .acts:empty { display: none; }
+  .ask { flex-wrap: wrap; } .ask .acts { width: 100%; padding-left: 72px; } .yours h2 .side { display: none; }
   .sess { grid-template-columns: minmax(0, 1fr) auto auto; }
   .pack { grid-template-columns: 52px minmax(0, 1fr); } .pack .who { grid-column: 2; text-align: left; }
   .news { grid-template-columns: 84px minmax(0, 1fr); } .news > :last-child { grid-column: 1 / -1; }
@@ -122,7 +125,7 @@ const OWNERS = [['all', '全部'], ['personal', '个人'], ['business', '生意'
 const LISTS = [['agent', '代理替你办的事'], ['agenda', '开会要点'], ['someday', '以后再说'], ['hold', '待核实'], ['ruled_out', '不归你或已失效']];
 const STATE = {requires_action: '等你', working: '在干活', shell: '在跑命令', idle: '空闲', offline: '离线'};
 let S = null;                                             // the last state
-const ui = {draft: {}, open: {}, edit: null, talk: null, owner: 'all'};  // what the person has typed, unfolded and opened; survives a redraw
+const ui = {draft: {}, open: {}, edit: null, talk: null, reply: null, owner: 'all'};  // what the person has typed, unfolded and opened; survives a redraw
 
 /* Every text of the state goes in as a text node: lines come from other people's messages. */
 function h(tag, props, ...kids) {
@@ -158,7 +161,7 @@ async function refresh() {
   catch (e) { bar('offline', e.told ? '读不出来：' + e.message : '面板的程序没在运行，正在重试'); return; }
   if (mine < shown) return;                               // a slow answer from before the last action
   shown = mine; bar('offline', ''); S = got;
-  const key = JSON.stringify(got, (k, v) => k === 'now' || k === 'left_minutes' ? undefined : v);
+  const key = JSON.stringify(got, (k, v) => k === 'now' || k === 'left_minutes' ? undefined : v) + got.progress.tasks.filter(t => isAsk(t) && lapsed(t)).length;
   if (key !== last) { last = key; draw(); }
 }
 /* One change at a time, so a double click adds one item. Returns whether it worked. */
@@ -215,27 +218,76 @@ function pulse() {
 /* ---- 进度 ---- */
 const TASK = {owner: '等你', blocked: '卡住', doing: '在做', review: '等审', todo: '没开始', done: '做完'};
 const ORDER = Object.keys(TASK);
+/* An ask waits for one word from the person: a yes or a no, or where something is. It says what its session
+   suggests and by when. Past that time with nothing said the session goes ahead, unless the ask says it waits. */
+const NEED = {nod: '点头', source: '问出处'}, SHOWN = 3;
+const isAsk = t => !t.source && t.state === 'owner' && NEED[t.need] && t.by;
+const lapsed = t => t.silent !== 'wait' && new Date(t.by) < new Date();
+const yours = t => isAsk(t) && !lapsed(t);
+/* What an agent settled without the person: an ask whose time passed, or one it never had to wait for. */
+const settled = t => !t.source && NEED[t.need] && !t.answer && (t.state === 'owner' ? lapsed(t) : t.state !== 'done' || new Date() - new Date(t.at) < 2592e5);
+/* The day a moment belongs to, as the person counts days: the small hours still belong to the evening before. */
+const dayName = iso => {
+  const t = new Date(iso), night = t.getHours() < S.day_start, mine = new Date(t - S.day_start * 36e5);
+  const d = Math.round((new Date(mine.toLocaleDateString('sv')) - new Date(S.day.day)) / 864e5);
+  return d === 0 ? (night ? '今晚' : '今天') : d === 1 ? (night ? '明晚' : '明天') : `${+iso.slice(5, 7)}-${iso.slice(8, 10)}`;
+};
 /* How long ago, kept current by pulse(). `old` is the number of minutes after which it is marked as old. */
 const ago = (iso, old) => iso && h('span', {class: 'faint', 'data-at': iso, 'data-old': old});
 const ref = link => link && (/^https?:\/\//.test(link) ? h('a', {href: link, target: '_blank', rel: 'noreferrer', 'data-key': 'link:' + link}, link.replace(/^https?:\/\/(github\.com\/)?/, '').replace('/pull/', ' #')) : h('span', {class: 'faint'}, link));
 function pack(t, grouped) {
-  return h('div', {class: 'pack ' + t.state}, h('span', {class: 'state'}, TASK[t.state] || t.state || '不明'),
-    h('div', null, h('div', null, h('span', {class: 'title'}, t.title), ' ', ref(t.link)), t.note && h('div', {class: 'dim'}, t.note)),
+  const late = isAsk(t), made = !late && settled(t);       // an ask shown here is one whose time has passed
+  return h('div', {class: 'pack ' + t.state}, h('span', {class: 'state'}, late ? '到点了' : TASK[t.state] || t.state || '不明'),
+    h('div', null, h('div', null, h('span', {class: 'title'}, t.title), ' ', ref(t.link)),
+      (late || made) && h('div', null, (late ? '没等到回话，照建议办：' : '照这个办：') + t.suggest), !late && t.note && h('div', {class: 'dim'}, t.note)),
     h('div', {class: 'who faint'}, (grouped ? t.owner || '还没分给谁' : t.owner || t.group), t.state !== 'todo' && [' · ',
       ago(t.at, ['doing', 'review', 'blocked'].includes(t.state) || t.source ? t.stale : null)], t.source && ' · ' + t.source));
 }
+/* One ask: what is suggested, when it happens by itself, and the buttons that answer it. */
+function askRow(t) {
+  const key = 'say:' + t.id, open = ui.reply === t.id, src = t.need === 'source';
+  const send = async say => { if (await act('/api/ask', {id: t.id, say, text: ui.draft[key] ?? ''})) { ui.reply = null; forget(key); draw(); } };
+  const more = () => { ui.reply = open ? null : t.id; draw(open ? 'more:' + t.id : key); };
+  return h('div', {class: 'row ask'},
+    h('div', {class: 'when'}, dayName(t.by), h('small', null, t.by.slice(11, 16) + ' 前')),
+    h('div', {class: 'body'},
+      h('div', null, h('span', {class: 'title'}, t.title), h('span', {class: 'faint'}, '　' + NEED[t.need])),
+      h('div', {class: 'suggest'}, h('span', {class: 'dim'}, src ? '找不到就：' : '建议：'), t.suggest),
+      h('div', {class: 'faint'}, t.silent === 'wait' ? '这件要等你回，不会替你定' : '不回也行，到点就照这个办', '　', h('span', {class: 'left', 'data-due': t.by})),
+      src && t.tried && h('div', {class: 'faint'}, '找过：' + t.tried),
+      (t.note || t.link) && fold('why:' + t.id, '细节', '', false, h('div', {class: 'dim'}, t.note, ' ', ref(t.link)), h('div', {class: 'faint'}, t.owner)),
+      open && form('', () => send(src ? 'yes' : 'no'),
+        field(key, {class: 'grow', placeholder: src ? '在哪能找到：哪个聊天、哪个网站、哪个文件' : '想怎么办，可以不写', 'aria-label': '回一句'}),
+        h('button', {class: 'main', 'data-key': 'send:' + t.id}, '留下'))),
+    h('div', {class: 'acts'}, src ? [btn(open ? '收起' : '告诉它在哪', 'more:' + t.id, more, {class: open ? null : 'main'}), btn('我也没有', 'none:' + t.id, () => send('no'))]
+      : [btn('照建议办', 'yes:' + t.id, () => send('yes'), {class: 'main'}), btn(open ? '收起' : '不同意', 'more:' + t.id, more)]));
+}
+function settledRow(t) {
+  const key = 'say:' + t.id, open = ui.reply === t.id;
+  const send = async () => { if (await act('/api/ask', {id: t.id, say: 'no', text: ui.draft[key] ?? ''})) { ui.reply = null; forget(key); draw(); } };
+  return h('div', {class: 'row'}, h('div', {class: 'body'},
+    h('div', null, h('span', {class: 'title'}, t.title), '　', ago(t.at)),
+    h('div', {class: 'dim'}, '照这个办：' + t.suggest), t.note && h('div', {class: 'faint'}, t.note),
+    open && form('', send, field(key, {class: 'grow', placeholder: '想怎么办，可以不写', 'aria-label': '推翻并说一句'}), h('button', {class: 'main', 'data-key': 'send:' + t.id}, '推翻'))),
+    h('div', {class: 'acts'}, btn(open ? '收起' : '推翻', 'more:' + t.id, () => { ui.reply = open ? null : t.id; draw(open ? 'more:' + t.id : key); })));
+}
 function progress() {
-  const p = S.progress, groups = new Map(), yours = p.tasks.filter(t => t.state === 'owner');
+  const p = S.progress, groups = new Map(), made = p.tasks.filter(settled);
+  const asks = p.tasks.filter(yours).sort((a, b) => a.by < b.by ? -1 : a.by > b.by ? 1 : (b.silent === 'wait') - (a.silent === 'wait'));      // of two due together, first the one that waits for the person
   for (const t of p.tasks) groups.has(t.group) ? groups.get(t.group).push(t) : groups.set(t.group, [t]);
   const sum = ts => ['done', 'doing', 'review', 'blocked', 'owner', 'todo'].map(s => [s, ts.filter(t => t.state === s).length]).filter(([, n]) => n)
     .map(([s, n]) => h('span', {class: 'count ' + s}, `${TASK[s]} ${n}`));
   const rank = t => { const i = ORDER.indexOf(t.state); return i < 0 ? 2 : i; };
   return [
     p.error && h('div', {class: 'empty late'}, p.error),
-    yours.length > 0 && h('section', {class: 'yours'}, h('h2', null, '等你拍板', h('span', {class: 'soon'}, yours.length)), yours.map(t => pack(t, false))),
+    h('section', {class: 'yours' + (asks.length ? '' : ' calm')},
+      h('h2', null, '等你一句话', asks.length > 0 && h('span', {class: 'soon'}, asks.length), h('span', {class: 'faint side'}, '点一下就行。要你动手的事在「今天」和「全部的事」里')),
+      asks.length ? [asks.slice(0, SHOWN).map(askRow), asks.length > SHOWN && fold('asks', '后面还有', asks.length - SHOWN, false, asks.slice(SHOWN).map(askRow))]
+        : h('div', {class: 'empty'}, '现在没有要你回的')),
+    made.length > 0 && fold('settled', '替你定了的，可以推翻', made.length, false, made.map(settledRow)),
     !p.tasks.length && h('div', {class: 'empty'}, '还没有会话报过工作包'),
     [...groups].map(([name, ts]) => {
-      const rest = ts.filter(t => t.state !== 'owner').sort((a, b) => rank(a) - rank(b)), done = rest.filter(t => t.state === 'done');
+      const rest = ts.filter(t => !yours(t)).sort((a, b) => rank(a) - rank(b)), done = rest.filter(t => t.state === 'done');
       return rest.length > 0 && [h('h2', null, name || '没写项目', h('span', {class: 'counts'}, sum(ts))), rest.filter(t => t.state !== 'done').map(t => pack(t, true)),
         done.length > 0 && fold('done:' + name, '做完的', done.length, done.length === rest.length, done.map(t => pack(t, true)))];
     }),
@@ -274,7 +326,7 @@ function task(it, day, readonly) {
     acts && h('div', {class: 'acts'}, acts));
 }
 function today() {
-  const d = S.day, live = d.items.filter(i => i.state === 'open' || i.state === 'doing');
+  const d = S.day, live = d.items.filter(i => i.state === 'open' || i.state === 'doing'), gone = d.items.filter(i => i.state === 'dropped');
   const add = async () => {
     if (await act('/api/day', {op: 'add', text: ui.draft.add, by: ui.draft.addby})) { forget('add', 'addby'); draw('add'); }
   };
@@ -283,9 +335,10 @@ function today() {
   return [
     h('h2', null, '今天', live.length > 0 && h('span', {class: 'faint'}, `还有 ${live.length} 件`), h('label', {class: 'rest side'}, rest, '今天休息')),
     !live.length && h('div', {class: 'empty'}, idle(d)),
-    d.items.map(i => task(i, d.day)),
+    d.items.filter(i => i.state !== 'dropped').map(i => task(i, d.day)),
     form('', add, field('add', {class: 'grow', placeholder: '加一件今天要做的事', 'aria-label': '加一件今天要做的事'}),
       field('addby', {class: 'time', placeholder: '几点前', 'aria-label': '几点前做完，可以不填'}), h('button', {class: 'main', 'data-key': 'addgo'}, '加上')),
+    gone.length > 0 && fold('gone', '不做了的', gone.length, false, gone.map(i => task(i, d.day))),
     S.tomorrow.items.length > 0 && [h('h2', null, '明天', h('span', {class: 'faint'}, `${S.tomorrow.day.slice(5)} ${S.tomorrow.weekday}`)),
       S.tomorrow.items.filter(i => i.state !== 'dropped').map(i => task(i, S.tomorrow.day, true))]];
 }
@@ -387,7 +440,7 @@ function feed() {
 /* ---- drawing ---- */
 /* What each tab holds; a tab gets a dot when it holds something it did not when last looked at. */
 const HOLDS = {
-  progress: () => S.progress.tasks.filter(t => t.state === 'owner' || t.state === 'blocked').map(t => `${t.id} ${t.state} ${t.note}`),
+  progress: () => S.progress.tasks.filter(t => yours(t) || t.state === 'blocked').map(t => `${t.id} ${t.state} ${t.note}`),
   today: () => S.day.items.flatMap(i => [`${i.n} ${i.title}`, ...(i.late ? [`late ${i.n} ${i.by}`] : [])]),
   all: () => S.backlog.flatMap(s => s.items.map(i => i.text)),
   money: () => S.money.upcoming.filter(u => u.days <= 3).map(u => `${u.what} ${u.due}`),

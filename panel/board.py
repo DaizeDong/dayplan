@@ -141,6 +141,11 @@ def cli(argv, home, cfg):
     a = sub.add_parser('task', help='add a work package to the progress tab, or change the given fields of one'); a.add_argument('--id', required=True)
     for k in ('group', 'title', 'owner', 'note', 'link'): a.add_argument('--' + k)
     a.add_argument('--state', choices=progress.STATES); a.add_argument('--gone', action='store_true', help='remove it')
+    a.add_argument('--need', choices=progress.NEEDS, help='with --state owner: a yes or no from the person, or where something can be found')
+    a.add_argument('--suggest', help='what you would do; it is done when the person says nothing by --by')
+    a.add_argument('--by', help='"12-26 22:00": when you go ahead'); a.add_argument('--tried', help='where you looked, for --need source')
+    a.add_argument('--silent', choices=('go', 'wait'), help='wait: never go ahead without the person (money, no way back, sent to others)')
+    a = sub.add_parser('asks', help='asks nobody has answered, one JSON object per line'); a.add_argument('--due', action='store_true', help='only those whose time has come: go ahead as suggested')
     a = sub.add_parser('log', help='one line of news for the progress tab')
     a.add_argument('--from', required=True, dest='who'); a.add_argument('--text', required=True); a.add_argument('--task', help='also the latest word on this work package')
     sub.add_parser('show', help='a short summary')
@@ -149,9 +154,13 @@ def cli(argv, home, cfg):
     elif o.verb in ('task', 'log'):
         try:
             if o.verb == 'log': progress.log(home, o.who, o.text, o.task)
-            else: progress.set_task(home, o.id.strip(), o.gone, **{k: getattr(o, k) for k in ('group', 'title', 'owner', 'state', 'note', 'link')})
+            else: progress.set_task(home, o.id.strip(), o.gone, **{k: getattr(o, k) for k in ('group', 'title', 'owner', 'state', 'note', 'link', *progress.ASK)})
         except (ValueError, TimeoutError) as e: raise SystemExit(str(e))
         print('ok')
+    elif o.verb == 'asks':
+        try: found = progress.asks(home, o.due)
+        except ValueError as e: raise SystemExit(str(e))
+        for q in found: print(json.dumps(q, ensure_ascii=False))
     elif o.verb == 'import': print(f'{replace(home, sys.stdin.read(), o.stamp)} 个会话')
     elif o.verb == 'outbox':
         for q in requests(home):

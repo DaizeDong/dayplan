@@ -1,6 +1,7 @@
 """Progress: what every agent session is working on, as work packages and one-line news. Plain files in <home>/board/:
 
     tasks.json          {"<id>": {"group", "title", "owner", "state", "note", "link", "at"}}    written by `board task`
+                        an ask (state owner) also has {"need", "suggest", "by", "silent", "tried"}, then {"answer", "answered"}
     feed.jsonl          {"at", "from", "text", "task"}                                          written by `board log` and `board task`
     remote-<name>.json  {"tried", "error", "at", "data"}                                        the last answer of each command in board.remote
 
@@ -16,6 +17,15 @@ STATES = ('todo', 'doing', 'review', 'blocked', 'owner', 'done')
 WORDS = {'没开始': 'todo', '在做': 'doing', '等审': 'review', '卡住': 'blocked', '等你': 'owner', '完成': 'done', '做完': 'done'}
 SHOWN, EVERY, STALE = 50, 120, 120      # news lines; seconds between two pulls; minutes until a thing counts as old
 HAVE = ('have', 'estimate', 'not_applicable')
+NEEDS = ('nod', 'source')      # what an ask wants from the person: a yes or a no, or where something can be found
+ASK = ('need', 'suggest', 'by', 'silent', 'tried')
+RULE = ('等他回话（--state owner）之前先过四步，过不了的不要挂在这里：\n'
+        '1. 能撤回、不花钱、不对外发、不删数据的，照你自己的建议直接办，办完用 board log 报一句。\n'
+        '2. 缺信息先自己找：文件、邮件、聊天记录、别的会话。真找不到，问他东西在哪，不问答案：'
+        '--need source --tried "找过哪里" --suggest "找不到就怎么办" --by "12-26 22:00"。\n'
+        '3. 要他动手的事不放这里，写进他的清单，由每天的计划去排。\n'
+        '4. 剩下的才问，一次问一条规则，不一行一行问：--need nod --suggest "你的建议" --by "12-26 22:00"。'
+        '到点他没回就照建议办；花钱、撤不回、对外发的加 --silent wait，会一直等他。')
 
 
 def now(): return dt.datetime.now().astimezone().isoformat(timespec='seconds')
@@ -35,6 +45,16 @@ def load(f):
 def save(f, data): save_text(f, json.dumps(data, ensure_ascii=False, indent=1))
 
 
+def moment(text):
+    """'12-26 22:00' or '2030-12-26 22:00' as local time to the minute. Without a year it is the one nearest to now."""
+    m = re.fullmatch(r'(?:(\d{4})-)?(\d{1,2})-(\d{1,2})[ T](\d{1,2})[:：](\d{2})', one_line(text)); t, got = dt.datetime.now(), []
+    for y in ([int(m[1])] if m[1] else (t.year - 1, t.year, t.year + 1)) if m else ():
+        try: got.append(dt.datetime(y, *map(int, m.groups()[1:])))
+        except ValueError: pass      # 02-29 in a year that has none
+    if not got: raise ValueError(f'时间写成 12-26 22:00 这样：{text}')
+    return min(got, key=lambda g: abs(g - t)).isoformat(timespec='minutes')
+
+
 def tell(home, who, text, task=''):
     board.append(home, 'feed.jsonl', {'at': now(), 'from': one_line(who), 'text': one_line(text), 'task': task})
 
@@ -43,6 +63,7 @@ def set_task(home, id, gone=False, **new):
     """Add a work package or change the given fields of one. A new state or note also goes to the news."""
     folder = pathlib.Path(home) / 'board'; folder.mkdir(parents=True, exist_ok=True); f = folder / 'tasks.json'
     new = {k: one_line(v) for k, v in new.items() if v is not None}
+    if new.get('by'): new['by'] = moment(new['by'])
     with locked(folder):
         tasks = load(f); old = tasks.get(id)
         if gone:
@@ -51,9 +72,14 @@ def set_task(home, id, gone=False, **new):
         if old is None and not (new.get('title') and new.get('group') and new.get('state')):
             raise ValueError(f'{id} 是新的工作包，要写 --group、--title 和 --state')
         t = {'group': '', 'title': '', 'owner': '', 'state': 'todo', 'note': '', 'link': '', **(old or {}), **new, 'at': now()}
+        if t['state'] == 'owner':      # an ask: refused unless it says what it needs, what is suggested and by when
+            t.setdefault('silent', 'go')
+            if t.get('need') not in NEEDS or not t.get('suggest') or not t.get('by') or not (t.get('tried') or t['need'] == 'nod'): raise ValueError(RULE)
+            if new.get('by', 'z') <= now()[:16]: raise ValueError('--by 已经过了，写一个以后的时间')
+            if (old or {}).get('state') != 'owner': t.pop('answer', None); t.pop('answered', None)      # asked again: the last word is used up
         tasks[id] = t; save(f, tasks)
         if old is None or any(t[k] != old.get(k) for k in ('state', 'note')):
-            tell(home, t['owner'] or '没写是谁', t['note'] or {v: k for k, v in WORDS.items()}[t['state']], id)
+            tell(home, t['owner'] or '没写是谁', '等你一句，建议：' + t['suggest'] if t['state'] == 'owner' else t['note'] or {v: k for k, v in WORDS.items()}[t['state']], id)
 
 
 def log(home, who, text, task=None):
@@ -66,6 +92,33 @@ def log(home, who, text, task=None):
             if task not in tasks: raise ValueError(f'没有叫 {task} 的工作包，先用 board task 加上')
             tasks[task].update(note=one_line(text), at=now()); save(folder / 'tasks.json', tasks)
         tell(home, who, text, task or '')
+
+
+def answer(home, id, yes, text=''):
+    """The person's word on an ask, or on what an agent decided for them. It is kept on the work package, goes to
+    the news, and is left as a request for the session that owns it."""
+    folder = pathlib.Path(home) / 'board'; text = one_line(text)
+    with locked(folder):
+        tasks = load(folder / 'tasks.json'); t = tasks.get(id)
+        if not isinstance(t, dict) or t.get('need') not in NEEDS: raise ValueError('这一条已经不在了，可能刚被改过')
+        if t.get('state') != 'owner': word = '推翻'
+        elif t['need'] == 'source':
+            if yes and not text: raise ValueError('写一句在哪能找到')
+            word = '在这里' if yes else '我也没有'
+        else: word = '照建议办' if yes else '不同意'
+        said = word + (f'：{text}' if text else '')
+        t.update(answer=said, answered=now(), state='doing', note='他回：' + said, at=now()); save(folder / 'tasks.json', tasks)
+        tell(home, '本人', said, id)
+    board.say(home, t.get('owner') or 'hub', f"【{t.get('title')}】{said}（工作包 {id}）")
+
+
+def asks(home, due=False):
+    """Asks nobody has answered, soonest first. With `due`, only those whose time has come and that do not wait
+    for the person: their session goes ahead as it suggested."""
+    t = now()[:16]
+    rows = [{'id': id, **{k: x.get(k, '') for k in ('title', 'owner', *ASK)}} for id, x in load(pathlib.Path(home) / 'board' / 'tasks.json').items()
+            if isinstance(x, dict) and x.get('state') == 'owner' and x.get('by')]
+    return sorted((r for r in rows if not due or (r['by'] <= t and r['silent'] != 'wait')), key=lambda r: r['by'])
 
 
 # other machines
@@ -141,7 +194,7 @@ def view(home, cfg):
     except ValueError as e: mine, out['error'] = {}, f'tasks.json 读不出来：{e}'
     for id, t in mine.items():
         if isinstance(t, dict):
-            out['tasks'].append({'id': id, **{k: text(t, k) for k in ('group', 'title', 'owner', 'state', 'note', 'link', 'at')}, 'stale': limit, 'source': ''})
+            out['tasks'].append({'id': id, **{k: text(t, k) for k in ('group', 'title', 'owner', 'state', 'note', 'link', 'at', *ASK, 'answer')}, 'stale': limit, 'source': ''})
     for r in remotes(cfg):
         try: got = load(cache(home, r))
         except ValueError: got = {}
