@@ -1,5 +1,19 @@
 # Changelog
 
+## [0.3.0] - 2026-12-24
+
+### Added
+
+- The day plan as part of the program (`core/day.py`, `dayplan.py day ...`): a few items with a time each, in `days/<date>.json` beside the lists. An item picked from the backlog stays linked to its line: ticking one ticks the other, also after the background sync rewords the line.
+- `panel`: a page served to this computer only, with today, every list, the agent sessions and what changed. `docs/PANEL.md`.
+- `overlay`: the always on top strip for the desktop with the current item and reminders (Windows).
+- `hook`: the Claude Code `UserPromptSubmit` hook, which tells every session today's plan, starts the background sync and hands on the news. `docs/CLAUDE_CODE.md`.
+- `board`: plain files and a few commands through which any agent reports its state to the panel and reads what the person asked of it.
+
+### Changed
+
+- Every change to the lists or the day plan now holds one lock across processes, so the hook's commands, the overlay, the panel and the background sync cannot overwrite each other.
+
 ## [0.2.0] - 2026-12-24
 
 ### Added

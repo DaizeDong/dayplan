@@ -18,3 +18,7 @@ news.md
 inbox/
 *.dpapi
 *.key
+board/
+days/
+overlay-pos.txt
+overlay.lock

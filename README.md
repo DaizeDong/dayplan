@@ -6,7 +6,7 @@ Keep one person's to-do list true. Every half hour dayplan reads the places wher
 
 ## What It Is
 
-A small command line program with four kinds of plug-ins: sources that read, runners that reach a model, notifiers that tell you, and outside programs for everything else. It keeps a handful of Markdown files that you can open and edit.
+A small command line program with four kinds of plug-ins: sources that read, runners that reach a model, notifiers that tell you, and outside programs for everything else. It keeps a handful of Markdown files that you can open and edit, and shows today's plan on your own desktop: a strip that stays on top, and a local panel in the browser.
 
 The list holds only what passes three tests: you have to do it yourself, it still matters, and there is evidence. Everything else has its own file and stays out of your sight.
 
@@ -85,12 +85,23 @@ python -X utf8 dayplan.py --home "<your folder>" beat                sync, then 
 python -X utf8 dayplan.py --home "<your folder>" collect --days 3    preview sources, leave successful marks alone
 python -X utf8 dayplan.py --home "<your folder>" reconcile --dry     only show what the model would change
 python -X utf8 dayplan.py --home "<your folder>" news                print unread news, then clear it
+python -X utf8 dayplan.py --home "<your folder>" day add "text" --by 22:00   today's plan: add, start N, done N, drop N, show
+python -X utf8 dayplan.py --home "<your folder>" panel --open        the local panel in the browser
+python -X utf8 dayplan.py --home "<your folder>" overlay             the small strip on the desktop with the current item
 python -X utf8 tests/run_demo.py codex                             the whole loop on a made up person
 ```
 
+## See The Plan
+
+The lists say what is open. The day plan says what you do today: a few items, each with a time, in `days/<date>.json` beside the lists. Three things show it and all three change the same files, so a tick in one appears in the others:
+
+- **The overlay** (`overlay`): one line that stays on top of the desktop with the current item and the time left. Click to see the whole day and tick. It warns thirty minutes before an item is due. Windows only.
+- **The panel** (`panel --open`): a page served to this computer only. Four tabs: today, every list, the agent sessions, and what changed. You can tick, add, move a time, pull a backlog line into today, and leave a request for any agent session. [docs/PANEL.md](docs/PANEL.md) has the details and the contract agents use to report to the board.
+- **The chat hook** (`hook`): every Claude Code session you type in is told today's plan, asks for one when there is none, and records what you say with the `day` commands. [docs/CLAUDE_CODE.md](docs/CLAUDE_CODE.md) has the setup.
+
 When to run `sync`:
 
-- **Claude Code:** a `UserPromptSubmit` hook starts it in the background when the last run is older than thirty minutes, and hands `news.md` to the session.
+- **Claude Code:** the `hook` command, registered as a `UserPromptSubmit` hook, starts it in the background when the last run is older than thirty minutes, and hands `news.md` to the session. [docs/CLAUDE_CODE.md](docs/CLAUDE_CODE.md) has the setup.
 - **Codex:** schedule `beat` every thirty minutes. Codex has no hook that runs on every prompt. Your personal `AGENTS.md` tells an open session to read `news` first and tell you what changed. [docs/CODEX.md](docs/CODEX.md) has the schedule commands and exact session instructions.
 - **Neither, or both:** a scheduled job that runs `beat` every thirty minutes. It syncs and then tells you what changed through the notifiers in `"notify"`: a notification on this screen, a push to your phone, or any program. Without a notifier the news waits for the next chat session.
 
@@ -120,6 +131,8 @@ Keep your readers, outside tools and secrets in your own folder. A Python source
 
 - [PLUGINS.md](PLUGINS.md): the contracts for a source, a runner, a notifier and an outside program, with field tables and exit codes.
 - [docs/CODEX.md](docs/CODEX.md): a Codex-only setup, scheduled heartbeat, notifications and personal `AGENTS.md` instructions.
+- [docs/CLAUDE_CODE.md](docs/CLAUDE_CODE.md): the Claude Code hook and the `day` commands a session uses.
+- [docs/PANEL.md](docs/PANEL.md): the local panel, the overlay, and the board contract for agents.
 - [examples/](examples): one commented plug-in of each kind, on made up data.
 - [ROADMAP.md](ROADMAP.md) and [CHANGELOG.md](CHANGELOG.md).
 

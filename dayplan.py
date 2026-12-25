@@ -8,6 +8,11 @@ against that person's rules, and change the list.
     python -X utf8 dayplan.py reconcile --dry         judge what is waiting, show the operations, change nothing
     python -X utf8 dayplan.py doctor                  which sources work, which need the person to log in or plug in
     python -X utf8 dayplan.py news                    what changed since this was last asked (for the chat session)
+    python -X utf8 dayplan.py day add "text" --by 22:00   today's plan: add, start N, done N, drop N, show, rest
+    python -X utf8 dayplan.py panel --open            the local panel: today, every list, the sessions, the news
+    python -X utf8 dayplan.py overlay                 the small always-on-top strip with the current item
+    python -X utf8 dayplan.py board ...               what agents write for the panel and read from it (docs/PANEL.md)
+    python -X utf8 dayplan.py hook                    the Claude Code UserPromptSubmit hook (docs/CLAUDE_CODE.md)
 
 Everything about one person is in their own folder (--home, or DAYPLAN_HOME): config.json names the sources, the
 model and the folder of the lists. Code in this repository knows nobody. README.md has the rest; PLUGINS.md has the
@@ -168,9 +173,17 @@ def main():
     a = sub.add_parser('collect'); a.add_argument('--days', type=float); a.add_argument('--only', nargs='+'); a.add_argument('--keep', action='store_true', help='also put it in the inbox for the next reconcile')
     sub.add_parser('reconcile').add_argument('--dry', action='store_true')
     for c in ('sync', 'beat', 'doctor', 'news'): sub.add_parser(c)
-    o = ap.parse_args()
+    a = sub.add_parser('day'); a.add_argument('verb', choices=('show', 'add', 'start', 'done', 'drop', 'open', 'rest', 'unrest', 'later', 'off', 'on'))
+    a.add_argument('arg', nargs='?', help='the text for add, the item number for start/done/drop/open, days for show, minutes for later')
+    a.add_argument('--by', help='HH:MM'); a.add_argument('--done-when')
+    for c in ('panel', 'overlay', 'board', 'hook'): sub.add_parser(c, add_help=False).add_argument('rest', nargs=argparse.REMAINDER)
+    o, extra = ap.parse_known_args()      # REMAINDER takes no leading option, so the parts' own options arrive here
+    if o.c in ('panel', 'overlay', 'board', 'hook'): o.rest = extra + o.rest
+    elif extra: ap.error('unrecognized arguments: ' + ' '.join(extra))
     home = find_home(o.home); cfg = read(home / 'config.json', None)
-    if cfg is None: sys.exit(f'{home} 里没有 config.json，照 config.json.example 写一份')
+    if cfg is None:
+        if o.c == 'hook': return      # a hook must never stand between the person and their prompt
+        sys.exit(f'{home} 里没有 config.json，照 config.json.example 写一份')
     cfg['data_dir'] = str((home / pathlib.Path(cfg.get('data_dir', 'data')).expanduser()).resolve())      # a relative folder is inside home
     if o.c == 'collect':
         text = collect(home, cfg, o.days, o.only); print(text or '没有新内容')
@@ -180,11 +193,26 @@ def main():
     elif o.c == 'sync': sync(home, cfg)
     elif o.c == 'beat': beat(home, cfg)
     elif o.c == 'doctor': doctor(home, cfg)
+    elif o.c == 'day':
+        from core import day
+        day.cli(o, home, cfg)
+    elif o.c == 'panel':
+        from panel import server
+        server.main(o.rest, home, cfg)
+    elif o.c == 'board':
+        from panel import board
+        board.cli(o.rest, home, cfg)
+    elif o.c == 'overlay':
+        from overlay import overlay
+        overlay.main(o.rest, home, cfg)
+    elif o.c == 'hook':
+        from hooks import claude_code
+        claude_code.main(o.rest, home, cfg)
     elif o.c == 'news':
         f = home / 'news.md'
         if f.exists(): print(f.read_text(encoding='utf-8').strip()); f.unlink()
 
 
 if __name__ == '__main__':
-    sys.stdout.reconfigure(encoding='utf-8'); sys.stderr.reconfigure(encoding='utf-8')
+    for stream in filter(None, (sys.stdout, sys.stderr)): stream.reconfigure(encoding='utf-8')      # both are None under pythonw
     main()

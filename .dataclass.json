@@ -8,7 +8,9 @@
   "data": [
     "config.json",
     "inbox/",
-    "data/"
+    "data/",
+    "board/",
+    "days/"
   ],
   "data_sealed": [],
   "fixture": [

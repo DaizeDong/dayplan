@@ -1,0 +1,352 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>日程面板</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Crect width='16' height='16' rx='4' fill='%231f2937'/%3E%3Cpath d='M4 8.5l3 3 5-7' fill='none' stroke='%234ade80' stroke-width='2'/%3E%3C/svg%3E">
+<style>
+:root {
+  color-scheme: dark;
+  --bg: #111827; --box: #1a2333; --hover: #243044; --line: #2d394b; --edge: #465368;
+  --text: #f3f4f6; --dim: #a3acba; --faint: #8590a1; --go: #4ade80; --soon: #fbbf24; --late: #f87171;
+}
+* { box-sizing: border-box; }
+body { margin: 0; background: var(--bg); color: var(--text); font: 14px/1.55 "Microsoft YaHei UI", "PingFang SC", system-ui, sans-serif; overflow-wrap: anywhere; }
+.wrap { max-width: 980px; margin: 0 auto; padding: 0 16px; }
+header { position: sticky; top: 0; z-index: 1; background: var(--bg); border-bottom: 1px solid var(--line); }
+.top { display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 14px; padding-top: 12px; }
+#date { font-size: 16px; font-weight: 600; }
+#clock { color: var(--dim); font-variant-numeric: tabular-nums; }
+#next { flex: 1 1 260px; min-width: 0; display: flex; gap: 10px; justify-content: flex-end; }
+#next > :first-child { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+#next > .left { flex: none; }
+nav { display: flex; gap: 20px; padding-top: 6px; }
+nav a { position: relative; padding: 6px 0 8px; color: var(--dim); text-decoration: none; border-bottom: 2px solid transparent; }
+nav a:hover { color: var(--text); }
+nav a[aria-current] { color: var(--text); border-color: var(--go); }
+nav a.new::after { content: ""; position: absolute; top: 8px; right: -9px; width: 6px; height: 6px; border-radius: 50%; background: var(--soon); }
+.bar { display: flex; justify-content: space-between; gap: 12px; margin-top: 12px; padding: 7px 12px; border-radius: 6px; background: #45191d; color: #fecaca; }
+.bar[hidden] { display: none; }
+main { padding-top: 4px; padding-bottom: 48px; }
+h2 { display: flex; align-items: baseline; gap: 10px; margin: 22px 0 4px; font-size: 14px; font-weight: 600; }
+h2 .faint { font-weight: 400; }
+h2 .side { margin-left: auto; font-weight: 400; }
+.dim { color: var(--dim); } .faint { color: var(--faint); font-size: 12.5px; }
+.go { color: var(--go); } .soon { color: var(--soon); } .late { color: var(--late); }
+.empty { padding: 10px 0; color: var(--dim); }
+.pre { white-space: pre-wrap; }
+button { font: inherit; font-size: 12.5px; color: var(--dim); background: none; border: 1px solid var(--line); border-radius: 5px; padding: 2px 9px; cursor: pointer; white-space: nowrap; }
+button:hover:not(:disabled) { color: var(--text); background: var(--hover); border-color: var(--edge); }
+button:disabled { border-color: transparent; cursor: default; }
+button.main { color: var(--text); border-color: var(--edge); font-size: 14px; padding: 5px 14px; }
+input, textarea { font: inherit; color: var(--text); background: var(--box); border: 1px solid var(--line); border-radius: 5px; padding: 5px 9px; min-width: 0; }
+input::placeholder, textarea::placeholder { color: var(--faint); }
+textarea { width: 100%; resize: vertical; display: block; }
+:focus-visible { outline: 2px solid var(--go); outline-offset: 1px; }
+form { display: flex; gap: 8px; margin: 8px 0; }
+form .grow { flex: 1; } form .time { width: 84px; }
+form.say { align-items: flex-end; }
+label.rest { display: inline-flex; align-items: center; gap: 6px; color: var(--dim); cursor: pointer; }
+input[type=checkbox] { accent-color: var(--go); width: 15px; height: 15px; margin: 0; cursor: pointer; }
+.tick { flex: none; width: 18px; height: 18px; margin-top: 2px; padding: 0; border: 1.5px solid var(--edge); border-radius: 4px; font-size: 12px; line-height: 1; }
+.tick[aria-checked=true] { background: var(--go); border-color: var(--go); color: #0b1a10; }
+.tick[aria-checked=true]:hover:not(:disabled) { background: var(--go); color: #0b1a10; }
+.row { display: flex; gap: 10px; padding: 8px 0; border-top: 1px solid var(--line); }
+.row .body { flex: 1; min-width: 0; }
+.row .acts { flex: none; display: flex; gap: 6px; align-items: flex-start; }
+.row.sub { margin-left: 28px; }
+.gap { flex: none; width: 18px; }
+.row.off .when { color: var(--faint); font-weight: 400; }
+.row.off .title { color: var(--faint); text-decoration: line-through; }
+.when { flex: none; width: 50px; font-variant-numeric: tabular-nums; font-weight: 600; }
+.when small { display: block; font-weight: 400; color: var(--faint); }
+.now .when, .now .title { color: var(--go); }
+.past .when { color: var(--late); }
+.left { font-size: 12.5px; }
+details { border-top: 1px solid var(--line); }
+details details { border-top: 1px dashed var(--line); margin-left: 14px; }
+summary { padding: 8px 0; cursor: pointer; }
+summary:hover { color: #fff; }
+summary .faint { margin-left: 8px; }
+.sess { display: grid; grid-template-columns: minmax(0, 1.2fr) 110px 74px minmax(0, 1.8fr) auto; gap: 2px 12px; align-items: baseline; padding: 6px 0 6px 14px; border-top: 1px solid var(--line); }
+details details .sess { padding-left: 0; }
+.badge { font-size: 12.5px; white-space: nowrap; color: var(--dim); }
+.badge.requires_action, .badge.wait { color: var(--soon); } .badge.working, .badge.shell, .badge.answered { color: var(--go); }
+.sess form { grid-column: 1 / -1; }
+.replies { margin: 4px 0 0; padding-left: 12px; border-left: 2px solid var(--line); }
+.source { display: grid; grid-template-columns: minmax(0, 1fr) 110px minmax(0, 1.6fr); gap: 2px 12px; padding: 6px 0; border-top: 1px solid var(--line); }
+@media (max-width: 640px) {
+  #next { justify-content: flex-start; flex-basis: 100%; }
+  .task { flex-wrap: wrap; } .task .acts { width: 100%; padding-left: 88px; } .task .acts:empty { display: none; }
+  .sess { grid-template-columns: minmax(0, 1fr) auto auto; }
+  .sess .where { order: 4; grid-column: 1 / -1; } .sess .where:empty { display: none; }
+  .sess .note { order: 5; grid-column: 1 / -1; } .sess .note:empty { display: none; }
+  .sess form { order: 6; }
+  .source { grid-template-columns: minmax(0, 1fr) auto; } .source .problem { grid-column: 1 / -1; } .source .problem:empty { display: none; }
+}
+</style>
+</head>
+<body>
+<header><div class="wrap">
+  <div class="top"><span id="date">日程面板</span><span id="clock"></span><div id="next"></div></div>
+  <nav id="tabs" aria-label="页面"></nav>
+</div></header>
+<div class="wrap">
+  <div class="bar" id="fail" role="alert" hidden><span></span><button type="button">关掉</button></div>
+  <div class="bar" id="offline" role="status" hidden></div>
+  <main id="page"><p class="empty">正在读…</p></main>
+</div>
+<script>
+'use strict';
+const $ = id => document.getElementById(id);
+const TABS = [['today', '今天'], ['all', '全部的事'], ['sessions', '会话'], ['feed', '动态']];
+const LISTS = [['agent', '代理替你办的事'], ['agenda', '开会要点'], ['someday', '以后再说'], ['hold', '待核实'], ['ruled_out', '不归你或已失效']];
+const STATE = {requires_action: '等你', working: '在干活', shell: '在跑命令', idle: '空闲', offline: '离线'};
+let S = null;                                             // the last state
+const ui = {draft: {}, open: {}, edit: null, talk: null};  // what the person has typed, unfolded and opened; survives a redraw
+
+/* Every text of the state goes in as a text node: lines come from other people's messages. */
+function h(tag, props, ...kids) {
+  const el = document.createElement(tag);
+  for (const [k, v] of Object.entries(props || {})) {
+    if (v == null || v === false) continue;
+    if (k.startsWith('on')) el.addEventListener(k.slice(2), v);
+    else el.setAttribute(k, v === true ? '' : v);
+  }
+  for (const kid of kids.flat(Infinity)) if (kid != null && kid !== false && kid !== '') el.append(kid);
+  return el;
+}
+const tab = () => TABS.some(([id]) => '#' + id === location.hash) ? location.hash.slice(1) : 'today';
+const stampOf = iso => iso ? iso.slice(5, 16).replace('T', ' ') : '';
+const btn = (text, key, run, props) => h('button', {type: 'button', 'data-key': key, onclick: run, ...props}, text);
+
+/* ---- talking to the server ---- */
+let sent = 0, shown = 0, last = '', posting = false;
+
+async function call(path, body) {
+  const r = await fetch(path, {signal: AbortSignal.timeout(10000), ...(body && {
+    method: 'POST', headers: {'Content-Type': 'application/json', 'X-Dayplan': '1'}, body: JSON.stringify(body)})});
+  const data = await r.json();
+  if (!r.ok) throw Object.assign(new Error(data.error), {told: true});
+  return data;
+}
+function bar(id, text) { const el = $(id); el.hidden = !text; (el.querySelector('span') || el).textContent = text || ''; }
+
+async function refresh() {
+  const mine = ++sent;
+  let got;
+  try { got = await call('/api/state'); }
+  catch (e) { bar('offline', e.told ? '读不出来：' + e.message : '面板的程序没在运行，正在重试'); return; }
+  if (mine < shown) return;                               // a slow answer from before the last action
+  shown = mine; bar('offline', ''); S = got;
+  const key = JSON.stringify(got, (k, v) => k === 'now' || k === 'left_minutes' ? undefined : v);
+  if (key !== last) { last = key; draw(); }
+}
+/* One change at a time, so a double click adds one item. Returns whether it worked. */
+async function act(path, body) {
+  if (posting) return false;
+  posting = true;
+  try { await call(path, body); bar('fail', ''); return true; }
+  catch (e) { last = ''; bar('fail', e.told ? e.message : '没有存上，面板的程序没在运行'); return false; }      // '' draws the page as it really is
+  finally { posting = false; await refresh(); }
+}
+
+/* ---- pieces ---- */
+/* Fields keep their text in ui.draft, by key. */
+function field(key, props, tag = 'input') {
+  const el = h(tag, {'data-key': key, autocomplete: 'off', ...props, oninput: () => { ui.draft[key] = el.value; }});
+  el.value = ui.draft[key] ?? '';
+  return el;
+}
+function form(cls, send, ...kids) {
+  return h('form', {class: cls, onsubmit: e => { e.preventDefault(); send(); }}, ...kids);
+}
+function forget(...keys) { for (const k of keys) delete ui.draft[k]; }
+function fold(key, title, count, open, ...kids) {
+  const el = h('details', {open: ui.open[key] ?? open},
+    h('summary', {'data-key': 'f:' + key, onclick: () => { ui.open[key] = !el.open; }}, title, h('span', {class: 'faint'}, count)), ...kids);
+  return el;
+}
+const tick = (key, on, name, run) => h('button', {type: 'button', class: 'tick', role: 'checkbox', 'aria-checked': String(on), 'aria-label': name, 'data-key': key, onclick: run}, on && '✓');
+const title = (it, ...more) => h('div', null, h('span', {class: 'title'}, it.title), ...more);
+const detail = it => it.detail && h('div', {class: 'dim'}, it.detail);
+
+function span(ms) {
+  const m = Math.floor(Math.abs(ms) / 60000), hr = Math.floor(m / 60);
+  return hr ? `${hr} 小时${m % 60 ? ` ${m % 60} 分` : ''}` : `${m} 分钟`;
+}
+/* The countdown texts are filled in by pulse(), so time passing needs no redraw. */
+const left = it => it.due && h('span', {class: 'left', 'data-due': it.due});
+function pulse() {
+  const now = new Date();
+  $('clock').textContent = now.toTimeString().slice(0, 5);
+  for (const el of document.querySelectorAll('[data-due]')) {
+    const ms = new Date(el.dataset.due) - now, text = ms < 0 ? '晚了 ' + span(ms) : '还有 ' + span(ms);
+    if (el.textContent !== text) el.textContent = text;
+    el.className = 'left ' + (ms < 0 ? 'late' : ms < 36e5 ? 'soon' : 'dim');
+  }
+}
+
+/* ---- 今天 ---- */
+function task(it, day, readonly) {
+  const off = it.state === 'done' || it.state === 'dropped', set = state => () => act('/api/day', {op: 'state', n: it.n, state});
+  const timeKey = 'by:' + it.n, name = it.title;
+  const saveTime = async () => {
+    if (await act('/api/day', {op: 'update', n: it.n, by: ui.draft[timeKey] ?? ''})) { ui.edit = null; forget(timeKey); draw(); }
+  };
+  const acts = readonly ? null : it.state === 'dropped' ? [h('span', {class: 'faint'}, '不做了'), btn('恢复', 'back:' + it.n, set('open'))]
+    : off ? null : [
+      btn(it.state === 'doing' ? '停下' : '开始', 'go:' + it.n, set(it.state === 'doing' ? 'open' : 'doing')),
+      btn('改时间', 'time:' + it.n, () => { ui.edit = ui.edit === it.n ? null : it.n; ui.draft[timeKey] = it.by || ''; draw(timeKey); }),
+      btn('不做了', 'drop:' + it.n, set('dropped'))];
+  return h('div', {class: `row task${off ? ' off' : ''}${it.late ? ' past' : ''}${it.state === 'doing' ? ' now' : ''}`},
+    h('div', {class: 'when'}, it.by || h('span', {class: 'faint'}, '不限'), it.due && it.due.slice(0, 10) !== day && h('small', null, '次日')),
+    !readonly && (it.state === 'dropped' ? h('span', {class: 'gap'}) : tick('t:' + it.n, off, name, set(off ? 'open' : 'done'))),
+    h('div', {class: 'body'},
+      title(it, it.state === 'doing' && h('span', {class: 'left go'}, '　在做'), !off && !readonly && it.due && ['　', left(it)]),
+      detail(it), it.done_when && !off && h('div', {class: 'faint'}, `做到「${it.done_when}」算完成`),
+      ui.edit === it.n && !readonly && !off && form('', saveTime,
+        field(timeKey, {class: 'time', placeholder: '22:00', 'aria-label': '几点前做完，留空就是不限'}), h('button', {'data-key': 'ok:' + it.n}, '存'),
+        btn('取消', 'no:' + it.n, () => { ui.edit = null; forget(timeKey); draw('time:' + it.n); }), h('span', {class: 'faint'}, '留空就是不限'))),
+    acts && h('div', {class: 'acts'}, acts));
+}
+function today() {
+  const d = S.day, live = d.items.filter(i => i.state === 'open' || i.state === 'doing');
+  const add = async () => {
+    if (await act('/api/day', {op: 'add', text: ui.draft.add, by: ui.draft.addby})) { forget('add', 'addby'); draw('add'); }
+  };
+  const rest = h('input', {type: 'checkbox', 'data-key': 'rest', onchange: () => act('/api/day', {op: 'rest', on: rest.checked})});
+  rest.checked = d.rest;
+  return [
+    h('h2', null, '今天', live.length > 0 && h('span', {class: 'faint'}, `还有 ${live.length} 件`), h('label', {class: 'rest side'}, rest, '今天休息')),
+    !live.length && h('div', {class: 'empty'}, idle(d)),
+    d.items.map(i => task(i, d.day)),
+    form('', add, field('add', {class: 'grow', placeholder: '加一件今天要做的事', 'aria-label': '加一件今天要做的事'}),
+      field('addby', {class: 'time', placeholder: '几点前', 'aria-label': '几点前做完，可以不填'}), h('button', {class: 'main', 'data-key': 'addgo'}, '加上')),
+    S.tomorrow.items.length > 0 && [h('h2', null, '明天', h('span', {class: 'faint'}, `${S.tomorrow.day.slice(5)} ${S.tomorrow.weekday}`)),
+      S.tomorrow.items.filter(i => i.state !== 'dropped').map(i => task(i, S.tomorrow.day, true))]];
+}
+const idle = d => d.rest ? '今天休息' : d.items.some(i => i.state === 'done') ? '今天的都做完了' : '今天还没定计划';
+
+/* ---- 全部的事 ---- */
+function all() {
+  const row = it => h('div', {class: `row${it.sub ? ' sub' : ''}${it.done ? ' off' : ''}`},
+    tick('b:' + it.text, it.done, it.title, () => act('/api/backlog', {op: 'tick', text: it.text, done: !it.done})),
+    h('div', {class: 'body'}, title(it), detail(it)),
+    !it.done && h('div', {class: 'acts'}, btn(it.picked ? '已在今天' : '加到今天', 'p:' + it.text, () => act('/api/backlog', {op: 'pick', text: it.text}), {disabled: it.picked})));
+  return [
+    !S.backlog.length && h('div', {class: 'empty'}, '清单是空的'),
+    S.backlog.map(s => [h('h2', null, s.section || '清单', h('span', {class: 'faint'}, s.items.filter(i => !i.done).length)), s.items.map(row)]),
+    h('h2', null, '其他清单'),
+    LISTS.map(([id, name]) => fold('list:' + id, name, S.lists[id].length, false,
+      S.lists[id].length ? S.lists[id].map(t => h('div', {class: 'row'}, h('div', {class: 'body'}, t))) : h('div', {class: 'empty'}, '空的')))];
+}
+
+/* ---- 会话 ---- */
+const counted = c => ['requires_action', 'working', 'shell', 'idle', ...Object.keys(c).filter(k => !(k in STATE)), 'offline'].filter(k => c[k]).map(k => `${STATE[k] || k || '不明'} ${c[k]}`).join('　');
+function session(s, at) {
+  const key = `${at}:${s.name}`, msg = 'say:' + key;
+  const send = async () => { if (await act('/api/say', {to: s.name, text: ui.draft[msg]})) { ui.talk = null; forget(msg); draw('talk:' + key); } };
+  return h('div', {class: 'sess'}, h('span', null, s.name), h('span', {class: 'faint where'}, s.where),
+    h('span', {class: 'badge ' + s.state}, STATE[s.state] || s.state || '不明'), h('span', {class: 'dim note'}, s.note),
+    btn('留言', 'talk:' + key, () => { ui.talk = ui.talk === key ? null : key; draw(ui.talk ? msg : 'talk:' + key); }, {'aria-expanded': String(ui.talk === key)}),
+    ui.talk === key && form('', send, field(msg, {class: 'grow', placeholder: `给「${s.name}」留一句，中枢会转过去`, 'aria-label': '留言'}), h('button', {class: 'main', 'data-key': 'go' + msg}, '留下')));
+}
+function request(q) {
+  const state = q.replies.some(r => r.state === 'answered') ? 'answered' : q.replies.length ? 'routed' : 'wait';
+  return h('div', {class: 'row'}, h('div', {class: 'body'},
+    h('div', {class: 'faint'}, `${stampOf(q.at)}　给${q.to === 'hub' ? '中枢' : `「${q.to}」`}`), h('div', {class: 'pre'}, q.text),
+    q.replies.length > 0 && h('div', {class: 'replies'}, q.replies.map(r => h('div', {class: 'pre'}, h('span', {class: 'faint'}, `${stampOf(r.at)} ${r.from}：`), r.text)))),
+    h('span', {class: 'badge ' + state}, {answered: '已回', routed: '已转', wait: '待处理'}[state]));
+}
+function sessions() {
+  const b = S.board, waiting = b.groups.flatMap(g => g.sessions).filter(s => s.state === 'requires_action');
+  const toHub = async () => { if (await act('/api/say', {to: 'hub', text: ui.draft.hub})) { forget('hub'); draw('hub'); } };
+  return [
+    h('h2', null, '等你的', waiting.length > 0 && h('span', {class: 'soon'}, waiting.length)),
+    waiting.length ? waiting.map(s => session(s, 'w')) : h('div', {class: 'empty'}, '没有在等你的会话'),
+    h('h2', null, '中枢在做'),
+    b.hub.length ? b.hub.map(([what, now]) => h('div', {class: 'row'}, h('div', {class: 'body'}, h('div', null, what), h('div', {class: 'dim'}, now)))) : h('div', {class: 'empty'}, '没有写'),
+    h('h2', null, '对中枢说'),
+    form('say', toHub, field('hub', {rows: 2, class: 'grow', placeholder: '要它做什么，或者转给谁（Ctrl+Enter 留下）', 'aria-label': '对中枢说',
+      onkeydown: e => { if (e.key === 'Enter' && e.ctrlKey) toHub(); }}, 'textarea'), h('button', {class: 'main', 'data-key': 'hubgo'}, '留下')),
+    h('h2', null, '所有会话', b.stamp && h('span', {class: 'faint'}, `${b.stamp} 看到的`)),
+    !b.groups.length && h('div', {class: 'empty'}, '还没有代理写过会话列表'),
+    b.groups.map(g => {
+      const on = g.sessions.filter(s => s.state !== 'offline'), gone = g.sessions.filter(s => s.state === 'offline');
+      return fold('g:' + g.title, g.title, counted(g.counts), on.length > 0, on.map(s => session(s, 'g')),
+        gone.length > 0 && fold('off:' + g.title, '离线', gone.length, false, gone.map(s => session(s, 'g'))));
+    }),
+    b.requests.length > 0 && [h('h2', null, '留过的话'), b.requests.map(request)]];
+}
+
+/* ---- 动态 ---- */
+function feed() {
+  const news = S.news.trim();
+  return [
+    h('h2', null, '新消息', news && h('span', {class: 'side'}, btn('知道了', 'read', () => act('/api/news', {op: 'read', text: S.news})))),
+    news ? h('div', {class: 'row pre'}, news.replace(/^- /gm, '')) : h('div', {class: 'empty'}, '没有没看过的消息'),
+    h('h2', null, '清单最近的改动'),
+    S.changes.length ? S.changes.map(c => {
+      const [what, ...why] = c.split(' ｜ ');
+      return h('div', {class: 'row'}, h('div', {class: 'body'}, h('div', null, what), why.length > 0 && h('div', {class: 'faint'}, why.join(' ｜ '))));
+    }) : h('div', {class: 'empty'}, '还没有改动'),
+    h('h2', null, '信息源'),
+    S.sources.length ? S.sources.map(s => h('div', {class: 'source'}, h('span', null, s.title, ' ', h('span', {class: 'faint'}, s.use)),
+      h('span', {class: 'faint'}, stampOf(s.last) || '还没读过'), h('span', {class: 'late problem'}, s.problem))) : h('div', {class: 'empty'}, 'config.json 里还没接信息源'),
+    S.version && h('p', {class: 'faint'}, 'dayplan ' + S.version)];
+}
+
+/* ---- drawing ---- */
+/* What each tab holds; a tab gets a dot when it holds something it did not when last looked at. */
+const HOLDS = {
+  today: () => S.day.items.flatMap(i => [`${i.n} ${i.title}`, ...(i.late ? [`late ${i.n} ${i.by}`] : [])]),
+  all: () => S.backlog.flatMap(s => s.items.map(i => i.text)),
+  sessions: () => [...S.board.waiting, ...S.board.requests.flatMap(q => q.replies.map(r => `${q.id} ${r.at} ${r.state}`))],
+  feed: () => [...(S.news.trim() ? [S.news] : []), ...S.changes, ...S.sources.filter(s => s.problem).map(s => s.id + s.problem)],
+};
+let seen = {};
+try { seen = JSON.parse(localStorage.getItem('seen')) || {}; } catch {}
+function header() {
+  const here = tab(), d = S.day, first = d.items.find(i => i.state === 'open' || i.state === 'doing');
+  if (!document.hidden) {
+    seen[here] = HOLDS[here]();
+    try { localStorage.setItem('seen', JSON.stringify(seen)); } catch {}
+  }
+  $('date').textContent = `${+d.day.slice(5, 7)} 月 ${+d.day.slice(8)} 日 ${d.weekday}`;
+  $('next').replaceChildren(...(first ? [h('span', null, first.title), left(first)].filter(Boolean) : [h('span', {class: 'dim'}, idle(d))]));
+  $('tabs').replaceChildren(...TABS.map(([id, name]) => {
+    const fresh = HOLDS[id]().some(x => !(seen[id] || []).includes(x));
+    return h('a', {href: '#' + id, 'data-key': 'tab:' + id, class: fresh ? 'new' : null, 'aria-current': id === here ? 'page' : null, 'aria-label': fresh ? name + '，有新的' : null}, name);
+  }));
+}
+/* A redraw waits while a word is being composed or a button is held down: replacing the element would lose either. */
+let composing = false, held = false, owed = false;
+function draw(focus) {
+  if (!S) return;
+  if (composing || held) { owed = true; return; }
+  owed = false;
+  const was = document.activeElement, key = typeof focus === 'string' ? focus : was?.dataset?.key, from = was?.selectionStart, to = was?.selectionEnd, y = scrollY;
+  header();
+  $('page').replaceChildren(...{today, all, sessions, feed}[tab()]().flat(Infinity).filter(x => x instanceof Node));
+  pulse(); scrollTo(0, y);
+  const el = key && [...document.querySelectorAll('[data-key]')].find(e => e.dataset.key === key);
+  if (!el || el === document.activeElement) return;
+  el.focus({preventScroll: true});
+  if (from != null && was.dataset.key === key) el.setSelectionRange(from, to);
+}
+const settle = () => setTimeout(() => { if (owed) draw(); });
+addEventListener('compositionstart', () => { composing = true; });
+addEventListener('compositionend', () => { composing = false; settle(); });
+addEventListener('pointerdown', () => { held = true; });
+addEventListener('click', () => { held = false; }, true);      // before the button's own handler, which may redraw
+for (const e of ['pointerup', 'pointercancel', 'blur']) addEventListener(e, () => { setTimeout(() => { held = false; settle(); }); });
+addEventListener('hashchange', () => { draw(); scrollTo(0, 0); });
+document.addEventListener('visibilitychange', () => { if (!document.hidden) { refresh(); if (S) header(); pulse(); } });
+$('fail').querySelector('button').onclick = () => bar('fail', '');
+setInterval(refresh, 5000); setInterval(pulse, 1000);
+refresh();
+</script>
+</body>
+</html>

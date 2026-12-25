@@ -6,7 +6,7 @@
 
 ## 它是什么
 
-一个命令行小程序，有四种插件：读东西的信息源、连模型的接法、告诉你的通知方式、以及别的一切外部程序。它维护几份能直接打开改的 Markdown 文件。
+一个命令行小程序，有四种插件：读东西的信息源、连模型的接法、告诉你的通知方式、以及别的一切外部程序。它维护几份能直接打开改的 Markdown 文件，并把今天的计划直接显示在你自己的桌面上：一条置顶的悬浮条，和一个本机的网页面板。
 
 清单只放三样都成立的事：要本人亲自做、现在还有效、有证据。其余的各有去处，不占本人的注意力。
 
@@ -85,12 +85,23 @@ python -X utf8 dayplan.py --home "<你的文件夹>" beat                同步�
 python -X utf8 dayplan.py --home "<你的文件夹>" collect --days 3    预览内容，不移动成功读取的位置
 python -X utf8 dayplan.py --home "<你的文件夹>" reconcile --dry     只看模型打算怎么改，不改
 python -X utf8 dayplan.py --home "<你的文件夹>" news                显示未读消息，然后清除
+python -X utf8 dayplan.py --home "<你的文件夹>" day add "事情" --by 22:00    今天的计划：add、start N、done N、drop N、show
+python -X utf8 dayplan.py --home "<你的文件夹>" panel --open        本机面板，在浏览器里打开
+python -X utf8 dayplan.py --home "<你的文件夹>" overlay             桌面上的悬浮条，显示现在该做的那件
 python -X utf8 tests/run_demo.py codex                            用一个虚构的人把整个流程跑一遍
 ```
 
+## 看到计划
+
+清单说的是有哪些事没办完。每日计划说的是今天做哪几件，每件带一个时间，放在清单旁边的 `days/<日期>.json`。有三样东西显示它，改的是同一批文件，所以在一处打勾，另外两处跟着变：
+
+- **悬浮条**（`overlay`）：桌面上置顶的一行，显示现在该做的事和剩余时间。点一下展开当天全部并可以打勾，到点前 30 分钟提醒。只支持 Windows。
+- **面板**（`panel --open`）：只对本机开放的一个网页，四栏：今天、全部的事、会话、动态。可以打勾、加事、改时间、把清单里的一条拉进今天，也可以给任意一个 agent 会话留言。细节和 agent 往面板上报的约定见 [docs/PANEL.md](docs/PANEL.md)。
+- **聊天钩子**（`hook`）：你在哪个 Claude Code 会话里打字，那个会话就知道今天的计划；没有计划时它会先提一个，你说的话它用 `day` 命令记下来。配置方法见 [docs/CLAUDE_CODE.md](docs/CLAUDE_CODE.md)。
+
 什么时候跑 `sync`：
 
-- **Claude Code：** `UserPromptSubmit` 钩子里，上次同步超过 30 分钟就在后台启动，并把 `news.md` 带给会话。
+- **Claude Code：** 把 `hook` 命令登记成 `UserPromptSubmit` 钩子。上次同步超过 30 分钟它就在后台启动一次，并把 `news.md` 带给会话。配置方法见 [docs/CLAUDE_CODE.md](docs/CLAUDE_CODE.md)。
 - **Codex：** 用定时任务每 30 分钟跑一次 `beat`。Codex 没有每次提示都运行的钩子。在个人 `AGENTS.md` 里要求会话开始时先读 `news`，再告诉你有什么变化。[docs/CODEX.md](docs/CODEX.md) 提供定时命令和可直接复制的会话指令。
 - **都不用，或者都用：** 定时任务每 30 分钟跑一次 `beat`。它先同步，再按 `"notify"` 里接的通知方式告诉你改了什么：本机弹一条、推到手机、或者任意程序。没接通知方式时，消息留给下一次聊天会话。
 
@@ -120,6 +131,8 @@ python -X utf8 tests/run_demo.py codex                            用一个虚�
 
 - [PLUGINS.md](PLUGINS.md)：信息源、模型接法、通知方式、外部程序四种接口，带字段表和退出码。
 - [docs/CODEX.md](docs/CODEX.md)：只用 Codex 的配置方法、定时心跳、通知方式和个人 `AGENTS.md` 指令。
+- [docs/CLAUDE_CODE.md](docs/CLAUDE_CODE.md)：Claude Code 的钩子，以及会话用的 `day` 命令。
+- [docs/PANEL.md](docs/PANEL.md)：本机面板、悬浮条，以及 agent 往面板上报的约定。
 - [examples/](examples)：每种插件一个带注释的例子，数据都是编的。
 - [ROADMAP.md](ROADMAP.md) 和 [CHANGELOG.md](CHANGELOG.md)。
 

@@ -4,7 +4,7 @@ These rules are for editing dayplan. Personal session instructions are in [docs/
 
 ## Read First
 
-Read `README.md`, `PLUGINS.md`, `dayplan.py`, `core/`, `sources/command.py`, `runners/`, `notifiers/`, `examples/` and `tests/` before editing. Read `README_CN.md` when changing documentation. Keep existing work intact.
+Read `README.md`, `PLUGINS.md`, `dayplan.py`, `core/`, `sources/command.py`, `runners/`, `notifiers/`, `examples/` and `tests/` before editing. For the day plan, the hook, the overlay or the panel, also read `core/day.py`, `docs/PANEL.md` and `docs/CLAUDE_CODE.md`: everything that shows or changes the plan goes through `core/day.py`. Read `README_CN.md` when changing documentation. Keep existing work intact.
 
 ## Keep The Contracts Clear
 
@@ -16,7 +16,7 @@ Keep Python dependencies in the standard library. Keep examples and fixtures mad
 
 Use plain short sentences and Title Case Markdown headings. Use no en dash or em dash characters, including in Chinese text and code comments. Use no real person, account, email address, phone number, user name or machine path. Use made up names and path placeholders such as `<your folder>`. Keep both READMEs in sync, with natural Chinese.
 
-Keep tests few. Add a check only for a contract bug or a safety gate, in `tests/test_plugins.py` or `tests/test_store.py`. Use a temporary person's folder for manual trials and remove that folder after the trial.
+Keep tests few. Add a check only for a contract bug or a safety gate, in the test file of the part you changed. Use a temporary person's folder for manual trials and remove that folder after the trial.
 
 Run these checks before finishing:
 
@@ -24,6 +24,8 @@ Run these checks before finishing:
 python -X utf8 tools/make_fixtures.py --check
 python -X utf8 tests/test_plugins.py
 python -X utf8 tests/test_store.py
+python -X utf8 tests/test_hook.py
+python -X utf8 tests/test_panel.py
 ```
 
 Report what changed and the check results.

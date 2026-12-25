@@ -40,6 +40,11 @@ def ruled_out(root): return {title(l[2:].replace(OLD_SEP, SEP).split(SEP)[0]) fo
 
 
 def archive(root, day):
+    from .day import locked
+    with locked(root): return _archive(root, day)
+
+
+def _archive(root, day):
     """Ticked lines leave backlog.md for done.md. Called once a day, so the list the person sees stays short."""
     ls = lines(root, LISTS['backlog'])
     gone = [m.group(3) for l in ls if (m := ITEM.match(l)) and m.group(2) == 'x']
@@ -68,10 +73,18 @@ def view(root):
 def apply(root, ops, refs, when=None):
     """Carry out the model's operations. Each one is checked here, so a bad answer changes nothing it should not.
     Returns the lines written to changes.md."""
+    from . import day      # the day plan and the panel change the same files, so the same lock is held here
+    with day.locked(root): log, renamed = _apply(root, ops, refs, when)
+    if renamed: day.Days(root).relink(renamed)
+    return log
+
+
+def _apply(root, ops, refs, when=None):
     stamp = f'{when or dt.datetime.now():%m-%d %H:%M}'
     files = {n: lines(root, f) for n, f in LISTS.items()}
     before = {n: list(v) for n, v in files.items()}
     ruled, banned, log, added = lines(root, OUT), ruled_out(root), [], 0
+    renamed = []      # (old text, new text) of reworded items: today's plan may point at the old one
     live = lambda: {title(m.group(3)) for ls in files.values() for m in map(ITEM.match, ls) if m and m.group(2) == ' '}
 
     def block(name, ln):
@@ -129,10 +142,13 @@ def apply(root, ops, refs, when=None):
             elif kind == 'update':
                 text = re.sub(r'\s+', ' ', str(op['text'])).strip()
                 ls[i] = f'{ITEM.match(ln).group(1)}- [ ] {text}'
+                renamed.append((ITEM.match(ln).group(3), text))
                 log.append(f'- {stamp} [改写] {t} → {title(text)}{SEP}{note}')
             elif kind == 'move':
                 moved = ls[i:j]
-                if op.get('text'): moved[0] = f"- [ ] {re.sub(r'\s+', ' ', str(op['text'])).strip()}"
+                if op.get('text'):
+                    renamed.append((ITEM.match(ln).group(3), re.sub(r'\s+', ' ', str(op['text'])).strip()))
+                    moved[0] = f"- [ ] {renamed[-1][1]}"
                 moved[0] = moved[0].lstrip()
                 del ls[i:j]; put(op['to'], moved)
                 log.append(f"- {stamp} [挪到 {op['to']}] {t}{SEP}{note}")
@@ -146,4 +162,4 @@ def apply(root, ops, refs, when=None):
         ch = lines(root, CHANGES) or ['# 变更记录', '']
         at = next((i for i, l in enumerate(ch) if l.startswith('- ')), len(ch))
         ch[at:at] = log; save(root, CHANGES, ch)
-    return log
+    return log, renamed
