@@ -13,6 +13,7 @@ against that person's rules, and change the list.
     python -X utf8 dayplan.py overlay                 the small always-on-top strip with the current item
     python -X utf8 dayplan.py board ...               what agents write for the panel and read from it (docs/PANEL.md)
     python -X utf8 dayplan.py hook                    the Claude Code UserPromptSubmit hook (docs/CLAUDE_CODE.md)
+    python -X utf8 dayplan.py money sync              pull money movements from the configured sources into a local ledger (docs/MONEY.md)
 
 Everything about one person is in their own folder (--home, or DAYPLAN_HOME): config.json names the sources, the
 model and the folder of the lists. Code in this repository knows nobody. README.md has the rest; PLUGINS.md has the
@@ -176,9 +177,9 @@ def main():
     a = sub.add_parser('day'); a.add_argument('verb', choices=('show', 'add', 'start', 'done', 'drop', 'open', 'rest', 'unrest', 'later', 'off', 'on'))
     a.add_argument('arg', nargs='?', help='the text for add, the item number for start/done/drop/open, days for show, minutes for later')
     a.add_argument('--by', help='HH:MM'); a.add_argument('--done-when')
-    for c in ('panel', 'overlay', 'board', 'hook'): sub.add_parser(c, add_help=False).add_argument('rest', nargs=argparse.REMAINDER)
+    for c in ('panel', 'overlay', 'board', 'hook', 'money'): sub.add_parser(c, add_help=False).add_argument('rest', nargs=argparse.REMAINDER)
     o, extra = ap.parse_known_args()      # REMAINDER takes no leading option, so the parts' own options arrive here
-    if o.c in ('panel', 'overlay', 'board', 'hook'): o.rest = extra + o.rest
+    if o.c in ('panel', 'overlay', 'board', 'hook', 'money'): o.rest = extra + o.rest
     elif extra: ap.error('unrecognized arguments: ' + ' '.join(extra))
     home = find_home(o.home); cfg = read(home / 'config.json', None)
     if cfg is None:
@@ -208,6 +209,9 @@ def main():
     elif o.c == 'hook':
         from hooks import claude_code
         claude_code.main(o.rest, home, cfg)
+    elif o.c == 'money':
+        from money import cli as money_cli
+        money_cli.main(o.rest, home, cfg)
     elif o.c == 'news':
         f = home / 'news.md'
         if f.exists(): print(f.read_text(encoding='utf-8').strip()); f.unlink()

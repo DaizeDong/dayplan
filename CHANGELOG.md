@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.5.0] - 2026-12-24
+
+### Added
+
+- `money`: a ledger on this computer, booked from the notices that banks, cards and exchanges send by mail. `money sync`, `money show`, `money rebuild`. `docs/MONEY.md`.
+- Every ledger entry has an owner (`personal`, `business` or `unsure`), worked out from the person's own rules in `money/owners.json`.
+
 ## [0.4.0] - 2026-12-24
 
 ### Added

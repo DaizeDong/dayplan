@@ -88,6 +88,7 @@ python -X utf8 dayplan.py --home "<your folder>" news                print unrea
 python -X utf8 dayplan.py --home "<your folder>" day add "text" --by 22:00   today's plan: add, start N, done N, drop N, show
 python -X utf8 dayplan.py --home "<your folder>" panel --open        the local panel in the browser
 python -X utf8 dayplan.py --home "<your folder>" overlay             the small strip on the desktop with the current item
+python -X utf8 dayplan.py --home "<your folder>" money sync          book money movements from mail notices into a local ledger
 python -X utf8 tests/run_demo.py codex                             the whole loop on a made up person
 ```
 
@@ -133,6 +134,7 @@ Keep your readers, outside tools and secrets in your own folder. A Python source
 - [docs/CODEX.md](docs/CODEX.md): a Codex-only setup, scheduled heartbeat, notifications and personal `AGENTS.md` instructions.
 - [docs/CLAUDE_CODE.md](docs/CLAUDE_CODE.md): the Claude Code hook and the `day` commands a session uses.
 - [docs/PANEL.md](docs/PANEL.md): the local panel, the overlay, and the board contract for agents.
+- [docs/MONEY.md](docs/MONEY.md): the ledger kept from mail notices, whose money each entry is, and how to add a parser.
 - [examples/](examples): one commented plug-in of each kind, on made up data.
 - [ROADMAP.md](ROADMAP.md) and [CHANGELOG.md](CHANGELOG.md).
 

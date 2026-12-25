@@ -1,0 +1,5 @@
+# Real literals this repository may contain, one per line, each with a reason.
+alerts@ealerts.bankofamerica.com   # public sender address of a bank's notices; tests/test_money.py feeds it to the parser
+info@ether.fi                      # public sender address of a card issuer's notices; same test
+venmo@venmo.com                    # public sender address of a payment app's notices; same test
+do-not-reply@ses.binance.com       # public sender address of an exchange's notices; same test

@@ -26,6 +26,7 @@ python -X utf8 tests/test_plugins.py
 python -X utf8 tests/test_store.py
 python -X utf8 tests/test_hook.py
 python -X utf8 tests/test_panel.py
+python -X utf8 tests/test_money.py
 ```
 
 Report what changed and the check results.

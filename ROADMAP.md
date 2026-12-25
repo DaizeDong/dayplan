@@ -1,6 +1,6 @@
 # Roadmap
 
-Current source version: **0.4.0**, as declared in `pyproject.toml`.
+Current source version: **0.5.0**, as declared in `pyproject.toml`.
 
 ## Current
 

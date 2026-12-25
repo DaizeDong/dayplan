@@ -88,6 +88,7 @@ python -X utf8 dayplan.py --home "<你的文件夹>" news                显示�
 python -X utf8 dayplan.py --home "<你的文件夹>" day add "事情" --by 22:00    今天的计划：add、start N、done N、drop N、show
 python -X utf8 dayplan.py --home "<你的文件夹>" panel --open        本机面板，在浏览器里打开
 python -X utf8 dayplan.py --home "<你的文件夹>" overlay             桌面上的悬浮条，显示现在该做的那件
+python -X utf8 dayplan.py --home "<你的文件夹>" money sync          从邮件通知里记账，账本只在本机
 python -X utf8 tests/run_demo.py codex                            用一个虚构的人把整个流程跑一遍
 ```
 
@@ -133,6 +134,7 @@ python -X utf8 tests/run_demo.py codex                            用一个虚�
 - [docs/CODEX.md](docs/CODEX.md)：只用 Codex 的配置方法、定时心跳、通知方式和个人 `AGENTS.md` 指令。
 - [docs/CLAUDE_CODE.md](docs/CLAUDE_CODE.md)：Claude Code 的钩子，以及会话用的 `day` 命令。
 - [docs/PANEL.md](docs/PANEL.md)：本机面板、悬浮条，以及 agent 往面板上报的约定。
+- [docs/MONEY.md](docs/MONEY.md)：从邮件通知记的账本、每笔钱归谁，以及怎么加一家机构的解析。
 - [examples/](examples)：每种插件一个带注释的例子，数据都是编的。
 - [ROADMAP.md](ROADMAP.md) 和 [CHANGELOG.md](CHANGELOG.md)。
 
