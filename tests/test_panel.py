@@ -64,6 +64,8 @@ try:
     assert json.loads(run('outbox'))['id'] == rid
     run('reply', '--id', rid, '--from', 'hub', '--text', '转过去了', '--state', 'routed')
     assert run('outbox') == '' and state()['board']['requests'][0]['replies'][0]['state'] == 'routed'
+    try: run('wait', '--timeout', '0.1'); raise AssertionError('wait returned with nothing pending')
+    except SystemExit as e: assert e.code == 3
 
     # who is refused
     assert ask('/api/state', Host='evil.example')[0] == 403 and ask('/', Host=f'evil.example:{port}')[0] == 403

@@ -6,7 +6,7 @@ command can take part. One session, the hub, keeps the first two current; docs/P
     outbox.jsonl    {"id", "at", "to", "text"}                              written by the panel, one request per line
     replies.jsonl   {"at", "re", "from", "text", "state"}                   written by agents, state routed or answered
 """
-import argparse, collections, datetime as dt, json, pathlib, re, secrets, sys
+import argparse, collections, datetime as dt, json, pathlib, re, secrets, sys, time
 
 from core.day import save_text
 
@@ -133,6 +133,7 @@ def cli(argv, home, cfg):
     a.add_argument('--gone', action='append', default=[], metavar='NAME')
     sub.add_parser('import', help='replace the session list with `name | where | state` lines from standard input').add_argument('--stamp')
     sub.add_parser('outbox', help='requests nobody has replied to, one JSON object per line')
+    sub.add_parser('wait', help='block until a request is pending, print it and exit: lets a hub sleep instead of polling').add_argument('--timeout', type=float, help='seconds; exit code 3 when nothing came')
     a = sub.add_parser('reply', help='answer a request, or say where it went')
     a.add_argument('--id', required=True); a.add_argument('--from', required=True, dest='who'); a.add_argument('--text', required=True)
     a.add_argument('--state', choices=('routed', 'answered'), default='answered')
@@ -143,6 +144,14 @@ def cli(argv, home, cfg):
     elif o.verb == 'outbox':
         for q in requests(home):
             if not q.pop('replies'): print(json.dumps(q, ensure_ascii=False))
+    elif o.verb == 'wait':
+        end = time.time() + o.timeout if o.timeout else None
+        while True:
+            pending = [q for q in requests(home) if not q['replies']]
+            if pending: break
+            if end and time.time() > end: raise SystemExit(3)
+            time.sleep(1)
+        for q in pending: q.pop('replies'); print(json.dumps(q, ensure_ascii=False))
     elif o.verb == 'reply':
         if not any(q['id'] == o.id for q in requests(home)): raise SystemExit(f'没有编号是 {o.id} 的留言')
         append(home, 'replies.jsonl', {'at': dt.datetime.now().replace(microsecond=0).isoformat(), 're': o.id, 'from': o.who, 'text': o.text, 'state': o.state})

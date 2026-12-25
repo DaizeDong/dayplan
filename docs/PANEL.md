@@ -79,6 +79,7 @@ Each one starts with `python -X utf8 "<repository folder>/dayplan.py" --home "<y
 | `board set --doing "what=now"` | Replaces all rows of what the hub is doing. Repeat it for more rows |
 | `board set --gone "name"` | Removes a session and its note |
 | `board outbox` | Prints pending requests, one JSON object per line. Prints nothing when there are none |
+| `board wait [--timeout S]` | Blocks until at least one request is pending, prints the pending ones and exits 0. With `--timeout`, exits 3 when nothing came. A hub that can run a command in the background uses this to be woken by a request instead of polling |
 | `board reply --id ID --from NAME --text TEXT` | Answers a request. Add `--state routed` when it was only passed on |
 | `board show` | Prints a short summary |
 
