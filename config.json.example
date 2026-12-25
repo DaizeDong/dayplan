@@ -64,6 +64,21 @@
    "adb": "~/AppData/Local/Android/platform-tools/adb.exe"
   },
   {
+   "id": "calendar-EXAMPLE123",
+   "use": "android_calendar",
+   "title": "Phone calendar",
+   "serial": "EXAMPLE123",
+   "adb": "~/AppData/Local/Android/platform-tools/adb.exe",
+   "days": 7
+  },
+  {
+   "id": "screen-EXAMPLE123",
+   "use": "android_screen",
+   "title": "Phone put down and picked up",
+   "serial": "EXAMPLE123",
+   "adb": "~/AppData/Local/Android/platform-tools/adb.exe"
+  },
+  {
    "id": "sleep",
    "use": "health_connect",
    "title": "Sleep",

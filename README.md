@@ -113,7 +113,7 @@ Which model: `"runner"` in `config.json`, one entry or a list tried in order.
 "runner": {"use": "command", "argv": ["my-llm", "--json"]}
 ```
 
-Shipped sources: `gmail`, `telegram`, `mstodo`, `reminders_github`, `github_notifications`, `android_phone`, `openreview`, `health_connect`, `folder`, and `command` for any program.
+Shipped sources: `gmail`, `telegram`, `mstodo`, `reminders_github`, `github_notifications`, `android_phone` (texts and calls), `android_calendar` (the phone's own calendar, repeating events expanded), `android_screen` (when the phone was put down and picked up, a guess at sleep), `openreview`, `health_connect`, `folder`, and `command` for any program.
 
 ## Private Readers
 

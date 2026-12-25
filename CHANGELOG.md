@@ -1,5 +1,13 @@
 # Changelog
 
+## [0.4.0] - 2026-12-24
+
+### Added
+
+- `android_calendar`: what is coming up in the phone's own calendar, with repeating events expanded, for a person whose real schedule lives there.
+- `android_screen`: when the phone was put down and picked up, from its screen history. A guess at sleep until a band reports through `health_connect`.
+- `board wait`: blocks until the person leaves a request in the panel, so a hub is woken by it instead of polling.
+
 ## [0.3.0] - 2026-12-24
 
 ### Added

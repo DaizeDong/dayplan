@@ -113,7 +113,7 @@ python -X utf8 tests/run_demo.py codex                            用一个虚�
 "runner": {"use": "command", "argv": ["my-llm", "--json"]}
 ```
 
-自带的信息源：`gmail`、`telegram`、`mstodo`、`reminders_github`、`github_notifications`、`android_phone`、`openreview`、`health_connect`、`folder`，以及接任意程序的 `command`。
+自带的信息源：`gmail`、`telegram`、`mstodo`、`reminders_github`、`github_notifications`、`android_phone`（短信和通话）、`android_calendar`（手机自带的日历，重复的安排会展开）、`android_screen`（几点放下手机、几点拿起，用来估计作息）、`openreview`、`health_connect`、`folder`，以及接任意程序的 `command`。
 
 ## 私有读取器
 
