@@ -8,6 +8,7 @@
 - The tab 进度 shows three asks at a time, soonest first, each with buttons: 照建议办, 不同意, or a sentence. The answer reaches the owning session through the outbox.
 - What an agent settled without the person is listed under 替你定了的 and can be overturned there.
 - Dropped items of today are folded away.
+- An open page loads the new one by itself after the panel's page was changed.
 
 ### Added
 

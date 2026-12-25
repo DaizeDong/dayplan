@@ -104,7 +104,8 @@ class Panel:
                 'news': text_of(self.home / 'news.md'), 'changes': lines('changes.md')[:CHANGES],
                 'sources': [{'id': s['id'], 'title': s.get('title') or s['id'], 'use': s['use'], 'last': when(marks.get(s['id'])),
                              'problem': problems.get(s['id'], '').split('：', 1)[-1]} for s in self.cfg.get('sources', []) if s.get('enabled', True)],
-                'board': self.board(), 'progress': self.progress(), 'money': self.money(now), 'version': self.version}
+                'board': self.board(), 'progress': self.progress(), 'money': self.money(now), 'version': self.version,
+                'page': hashlib.sha1((HERE / 'web' / 'index.html').read_bytes()).hexdigest()[:8]}
 
     # changes, one method per address
     def do_day(self, b):
