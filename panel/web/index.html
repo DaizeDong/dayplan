@@ -408,6 +408,8 @@ function money() {
   const balances = m.balances.filter(b => mine(b) && cash(b.amount, b.currency) !== cash(0, b.currency)), due = m.upcoming.filter(mine);
   return [
     m.error && h('div', {class: 'empty late'}, m.error),
+    (m.pulls || []).flatMap(p => (p.alerts || []).map(a => h('div', {class: 'empty late'},
+      `要马上看：${p.name} 在 ${a.at.slice(0, 10)} 有一笔 ${a.currency} 转去了 ${a.to}，这个地址和常用地址首尾一样，可能是转错到仿冒地址了`))),
     h('h2', null, '看谁的', h('span', {class: 'side'}, OWNERS.map(([id, name]) =>
       btn(name, 'own:' + id, () => { ui.owner = id; draw('own:' + id); }, {'aria-pressed': String(id === own)})))),
     h('h2', null, '接下来要付'),

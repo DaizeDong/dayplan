@@ -131,7 +131,7 @@ Notices miss a lot. `money pull` asks the places that hold the money instead. Wh
 
 Never give a seed phrase or a private key. An address is all a wallet needs.
 
-Strangers send crumbs to a wallet from addresses that copy the first and last characters of one you paid, hoping you copy the wrong one later. An incoming crumb, or any payment from such a look alike, is kept in `<your folder>/money/junk.jsonl` and never reaches the ledger. Tokens off the list above are never read, since they have no fair price.
+Strangers send crumbs to a wallet from addresses that copy the first and last characters of one you paid, hoping you copy the wrong one later. An incoming crumb, or any payment from such a look alike, is kept in `<your folder>/money/junk.jsonl` and never reaches the ledger. Tokens off the list above are never read, since they have no fair price. A payment out to such a look alike is flagged at once: `pull` says so, the panel shows it in red at the top of the tab, and the daily source reports it.
 
 ### Exchange Keys
 

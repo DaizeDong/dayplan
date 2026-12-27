@@ -98,6 +98,10 @@ def pull(home, ctx, only=None, say=print):
         s.update(name=name, at=now.isoformat())
         try:
             balances, entries, cursor = run(s.get('cursor'))
+            for e in entries:
+                if e.get('alert') and e['ref'] not in {x['ref'] for x in s.get('alerts', [])}:
+                    s.setdefault('alerts', []).append({'ref': e['ref'], 'at': e['at'], 'currency': e['currency'], 'to': e['counterparty']})
+                    say(f"{name}：有一笔 {e['currency']} 转去了 {e['counterparty']}，这个地址和常用地址首尾一样，可能是转错到仿冒地址了")
             junk = [e for e in entries if e.get('junk')]
             if junk: keep_junk(home, junk)
             new = ledger.append(home, snapshot(sid, institution, balances, ledger.read(home), now) + [e for e in entries if not e.get('junk')])
@@ -111,11 +115,16 @@ def pull(home, ctx, only=None, say=print):
     return booked
 
 
+def alerts(home):
+    """Every payment out that went to a look alike address, with the name of its wallet. Never cleared by a run."""
+    return [{**a, 'name': s.get('name', sid)} for sid, s in sorted(state(home).items()) for a in s.get('alerts', [])]
+
+
 def health(home, now=None):
     """Per source: is it working, and is its newest balance still current. For the panel."""
     now = now or dt.datetime.now(); out = []
     for sid, s in sorted(state(home).items()):
         last = dt.datetime.fromisoformat(s['last_ok']) if s.get('last_ok') else None
-        out.append({'id': sid, 'name': s.get('name', sid), 'ok': bool(s.get('ok')), 'waiting': bool(s.get('waiting')), 'error': s.get('error', ''), 'note': s.get('note', ''),
+        out.append({'id': sid, 'name': s.get('name', sid), 'ok': bool(s.get('ok')), 'waiting': bool(s.get('waiting')), 'error': s.get('error', ''), 'note': s.get('note', ''), 'alerts': s.get('alerts', []),
                     'last_ok': s.get('last_ok'), 'stale': not s.get('ok') or not last or now - last > dt.timedelta(hours=STALE_HOURS)})
     return out

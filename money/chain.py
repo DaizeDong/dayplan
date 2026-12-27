@@ -52,13 +52,21 @@ DUST = {'USDC': 0.1, 'USDT': 0.1, 'ETH': 0.0005, 'WETH': 0.0005, 'weETH': 0.0005
 def scan(w, key):
     """Movements of the native coin and the listed tokens, newest 500 of each kind. Tokens off the list are never read:
     they have no fair price. An incoming crumb, or a payment from an address that copies the start and end of one this
-    wallet paid, is address poisoning: it is marked `junk` and kept out of the ledger."""
+    wallet paid earlier, is address poisoning: it is marked `junk` and kept out of the ledger. A payment out to an
+    address that copies the start and end of one this wallet dealt with earlier is marked `alert`: money may have gone
+    to a forger. The older of two look alikes is taken as the real one, since a forger can only copy what is already there."""
     rows = list(_scan(w, key))
+    look = lambda a, b: a != b and a[2:6] == b[2:6] and a[-4:] == b[-4:]
+    first = {}
+    for e in rows: first[e['_other']] = min(first.get(e['_other'], e['at']), e['at'])
+    older = lambda o, pool: any(look(o, k) and first[k] < first[o] for k in pool)
     paid = {e['_other'] for e in rows if e['kind'] == 'transfer_out'}
     for e in rows:
+        if e['kind'] == 'transfer_in' and (older(e['_other'], paid) or e['amount'] < DUST.get(e['currency'], 0)): e['junk'] = True
+    known = paid | {e['_other'] for e in rows if e['kind'] == 'transfer_in' and not e.get('junk')}
+    for e in rows:
         o = e.pop('_other')
-        twin = any(o != p and o[2:6] == p[2:6] and o[-4:] == p[-4:] for p in paid)
-        if e['kind'] == 'transfer_in' and (twin or e['amount'] < DUST.get(e['currency'], 0)): e['junk'] = True
+        if e['kind'] == 'transfer_out' and older(o, known): e['alert'] = True
         yield e
 
 

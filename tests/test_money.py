@@ -114,9 +114,9 @@ try:
     from money import chain
     me, payee, twin = '0x' + 'a' * 40, '0x1234' + 'b' * 32 + '5678', '0x1234' + 'c' * 32 + '5678'
     usdc = chain.TOKENS['ethereum']['USDC']
-    tx = lambda f, t, v, n: {'hash': f'0x{n}', 'logIndex': '1', 'from': f, 'to': t, 'value': str(v), 'tokenDecimal': '6', 'contractAddress': usdc, 'timeStamp': '1893456000'}
-    chain.time.sleep = lambda s: None; chain.send = lambda m, host, path, *a, **k: (200, {'result': [] if 'txlist' in path else [tx(me, payee, 50_000_000, 1), tx(twin, me, 2_000_000, 2), tx(payee, me, 900, 3), tx(payee, me, 7_000_000, 4)]})
-    got = {e['id'].split('-')[2]: bool(e.get('junk')) for e in chain.scan({'id': 'w', 'institution': 'w', 'chain': 'ethereum', 'address': me}, 'k')}
-    assert got == {'0x1': False, '0x2': True, '0x3': True, '0x4': False}, got
+    tx = lambda f, t, v, n: {'hash': f'0x{n}', 'logIndex': '1', 'from': f, 'to': t, 'value': str(v), 'tokenDecimal': '6', 'contractAddress': usdc, 'timeStamp': str(1893456000 + n * 60)}
+    chain.time.sleep = lambda s: None; chain.send = lambda m, host, path, *a, **k: (200, {'result': [] if 'txlist' in path else [tx(me, payee, 50_000_000, 1), tx(twin, me, 2_000_000, 2), tx(payee, me, 900, 3), tx(payee, me, 7_000_000, 4), tx(me, twin, 3_000_000, 5)]})
+    got = {e['id'].split('-')[2]: (bool(e.get('junk')), bool(e.get('alert'))) for e in chain.scan({'id': 'w', 'institution': 'w', 'chain': 'ethereum', 'address': me}, 'k')}
+    assert got == {'0x1': (False, False), '0x2': (True, False), '0x3': (True, False), '0x4': (False, False), '0x5': (False, True)}, got      # money sent to the forger is flagged
     print('ok: refused keys, waiting keys, balances and zeros, old numbers marked, Plaid token kept out of files, poisoning kept out')
 finally: shutil.rmtree(home, ignore_errors=True)
