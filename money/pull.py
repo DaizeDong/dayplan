@@ -23,7 +23,7 @@ def state(home):
     return json.loads(f.read_text(encoding='utf-8')) if f.exists() else {}
 
 
-notes = {}      # source id -> a remark for the panel, such as rights that could not be checked
+notes, expiry = {}, {}      # source id -> a remark for the panel, such as rights that could not be checked; the day its key expires
 
 
 def sources(home, ctx):
@@ -41,7 +41,7 @@ def sources(home, ctx):
             rec = x.get('keys', f"cv://money-{x['id']}")
             try: got = {f: key(f'{rec}/{f}') for f in kind.fields}
             except Exception: raise Waiting(f"金库里还没有 {rec[5:]} 的只读密钥")
-            ex = kind(got, x.get('via'), x['id']); ex.check(); notes[sid] = '这家查不到密钥的权限，建密钥时请只勾读取' if ex.unverified else ''
+            ex = kind(got, x.get('via'), x['id']); ex.check(); notes[sid] = '这家查不到密钥的权限，建密钥时请只勾读取' if ex.unverified else ''; expiry[sid] = ex.expires
             since = float(cur) if cur else time.time() - 89 * 86400
             return list(ex.balances()), list(ex.flows(since)), time.time() - 3 * 86400
         out.append((f"exchange:{x['id']}", x.get('name', x['id']), x['id'], run))
@@ -105,7 +105,7 @@ def pull(home, ctx, only=None, say=print):
             junk = [e for e in entries if e.get('junk')]
             if junk: keep_junk(home, junk)
             new = ledger.append(home, snapshot(sid, institution, balances, ledger.read(home), now) + [e for e in entries if not e.get('junk')])
-            s.update(ok=True, last_ok=now.isoformat(), error='', waiting=False, cursor=cursor, note=notes.get(sid, '')); booked += len(new)
+            s.update(ok=True, last_ok=now.isoformat(), error='', waiting=False, cursor=cursor, note=notes.get(sid, ''), expires=expiry.get(sid)); booked += len(new)
             say(f'{name}：读到了，{len([b for b in balances if b[2] > 1e-9])} 个余额，新记 {len(new)} 笔')
         except Waiting as e: s.update(ok=False, waiting=True, error=str(e)); say(f'{name}：等着，{e}')
         except exchanges.Refused as e: s.update(ok=False, waiting=False, error=str(e)); say(f'{name}：拒绝使用，{e}')
@@ -118,6 +118,16 @@ def pull(home, ctx, only=None, say=print):
 def alerts(home):
     """Every payment out that went to a look alike address, with the name of its wallet. Never cleared by a run."""
     return [{**a, 'name': s.get('name', sid)} for sid, s in sorted(state(home).items()) for a in s.get('alerts', [])]
+
+
+def expiring(home, today, days=7):
+    """Keys that stop working within `days`, as payments due are listed: the panel and the daily source show them once a day."""
+    out = []
+    for sid, s in sorted(state(home).items()):
+        if not s.get('expires'): continue
+        left = (dt.date.fromisoformat(s['expires']) - today).days
+        if left <= days: out.append({'what': f"{s.get('name', sid)} 的只读密钥到期，重建一把", 'due': s['expires'], 'days': left, 'amount': None, 'currency': '', 'owner': 'unsure', 'key': True})
+    return out
 
 
 def health(home, now=None):

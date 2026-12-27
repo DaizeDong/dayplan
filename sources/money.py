@@ -18,5 +18,5 @@ def collect(since, cfg, ctx):
     except SystemExit as e: raise RuntimeError(str(e)) from None
     pull.pull(ctx.home, ctx, say=lambda line: None)      # each pulled source keeps its own state; one that fails is marked, not fatal
     warn = [f"要马上看：{a['name']} 在 {a['at'][:10]} 有一笔 {a['currency']} 转去了 {a['to']}，这个地址和常用地址首尾一样，可能是转错到仿冒地址了" for a in pull.alerts(ctx.home)]
-    due = [u for u in ledger.upcoming(ctx.home, dt.date.today(), int(cfg.get('days', 7))) if u['days'] >= 0]
-    return '\n'.join(warn + [f"{u['due']} 要付：{u['what']}" + (f"，{u['amount']:,.2f} {u['currency']}".rstrip() if u['amount'] else '') for u in due])
+    due = [u for u in ledger.upcoming(ctx.home, dt.date.today(), int(cfg.get('days', 7))) + pull.expiring(ctx.home, dt.date.today()) if u['days'] >= 0]
+    return '\n'.join(warn + [f"{u['due']} {'到期' if u.get('key') else '要付'}：{u['what']}" + (f"，{u['amount']:,.2f} {u['currency']}".rstrip() if u['amount'] else '') for u in due])

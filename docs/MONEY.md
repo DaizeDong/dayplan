@@ -151,7 +151,7 @@ Before anything else, `pull` asks the exchange what the key may do. A key that m
 
 ### When A Source Stops Answering
 
-Each run writes `<your folder>/money/pull-state.json`: when each source last worked and its last error. A source that failed, or has not worked for 36 hours, marks its balances in the panel as old. One that is still waiting for a key shows as waiting. An account that disappears gets a balance of 0.
+Each run writes `<your folder>/money/pull-state.json`: when each source last worked and its last error. When Bybit, Kraken or HTX says when a key expires, the key is listed with the payments due from 7 days before that day. A source that failed, or has not worked for 36 hours, marks its balances in the panel as old. One that is still waiting for a key shows as waiting. An account that disappears gets a balance of 0.
 
 ## Add A Parser
 

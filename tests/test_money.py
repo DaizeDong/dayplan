@@ -106,6 +106,9 @@ try:
     answers['/api/v5/account/config'] = {'code': '0', 'data': [{'perm': 'read_only,trade'}]}; pull.pull(home, ctx, 'okx', say=lines.append)
     v = ledger.view(home); okx = [b for b in v['balances'] if b['name'] == 'okx']
     assert okx and all(b['stale'] for b in okx) and not [p for p in v['pulls'] if p['id'] == 'exchange:okx'][0]['ok'], v      # a key that gained rights: old numbers, marked old
+    # a key that expires soon is listed with the payments due, from 7 days before
+    st = pull.state(home); st['exchange:okx']['expires'] = (dt.date.today() + dt.timedelta(days=5)).isoformat(); pull.save_text(pull.state_path(home), __import__('json').dumps(st))
+    assert [u['days'] for u in ledger.view(home)['upcoming'] if u.get('key')] == [5] and not pull.expiring(home, dt.date.today(), 4)
     # the Plaid link page keeps only a reference to the token
     answers['/item/public_token/exchange'] = {'item_id': 'item-000000000001', 'access_token': 'access-made-up'}; kept = {}
     plaid.link('sandbox', {'client_id': 'c', 'secret': 's'}, home, lambda field, value: kept.setdefault(field, value) and f'cv://x/{field}')('public-made-up', 'Acme Bank')

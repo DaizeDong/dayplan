@@ -27,7 +27,7 @@ class Refused(Exception):
 
 
 class Exchange:
-    host = ''; via = None; name = ''; fields = ('api_key', 'api_secret'); unverified = False
+    host = ''; via = None; name = ''; fields = ('api_key', 'api_secret'); unverified = False; expires = None      # the day the key stops working, when the exchange says
 
     def __init__(self, keys, via=None, name=None):
         self.key, self.secret = keys['api_key'], keys['api_secret']; self.passphrase = keys.get('passphrase', '')
@@ -161,6 +161,7 @@ class Bybit(Exchange):
 
     def check(self):
         r = self.data('/v5/user/query-api')
+        if r.get('expiredAt'): self.expires = str(r['expiredAt'])[:10]      # only keys bound to no address expire
         if str(r.get('readOnly')) != '1': refuse_if(['交易或划转'], 'bybit')
         refuse_if([p for p in (r.get('permissions') or {}).get('Wallet', []) if p.lower() == 'withdraw'], 'bybit')
 
@@ -197,6 +198,7 @@ class Kraken(Exchange):
     def check(self):
         r = self.private('GetApiKeyInfo')      # needs no right of its own
         if r.get('error'): raise RuntimeError(f"kraken GetApiKeyInfo：{r['error']}")
+        if int(r['result'].get('valid_until') or 0): self.expires = dt.date.fromtimestamp(int(r['result']['valid_until'])).isoformat()
         refuse_if(sorted(set(r['result'].get('permissions', [])) - self.READ), 'kraken')
 
     def balances(self):
@@ -262,6 +264,7 @@ class HTX(Exchange):
         uid = self.data('/v2/user/uid')
         keys = [k for k in self.data('/v2/user/api-key', {'uid': uid, 'accessKey': self.key}) if k.get('accessKey') == self.key]
         if not keys: raise Refused('htx 没说这把密钥有哪些权限，没有用它')
+        if int(keys[0].get('validDays', -1)) >= 0: self.expires = (dt.date.today() + dt.timedelta(days=int(keys[0]['validDays']))).isoformat()
         refuse_if(sorted(set(keys[0].get('permission', '').split(',')) - {'readOnly'}), 'htx')
 
     def balances(self):

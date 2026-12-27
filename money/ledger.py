@@ -96,7 +96,7 @@ def view(home, now=None):
             'pulls': pulls,
             'months': {o: {'totals': [row(k, v) for kind in KINDS for k, v in sorted(t.items()) if k[0] == kind],
                            'spend': [row(k, v) for k, v in s.most_common(10)]} for o, (t, s) in months.items()},
-            'upcoming': upcoming(home, now.date())}
+            'upcoming': sorted(upcoming(home, now.date()) + pull.expiring(home, now.date()), key=lambda u: u['due'])}
 
 
 def fresh(entries, known=()):
