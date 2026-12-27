@@ -80,4 +80,35 @@ try:
     try: run('rebuild'); raise AssertionError('no error')
     except SystemExit: assert ledger.path(home).read_bytes() == before
     print('ok: parsers, refusals, no double booking, summary, owners, panel view, daily source, failed rebuild')
+
+    # pulled sources, with made up answers in place of the network
+    from money import exchanges, plaid, pull
+    asked, answers = [], {}
+    def fake(method, host, path, headers=None, body=None, via=None):
+        asked.append(path.split('?')[0]); return 200, answers[path.split('?')[0]]
+    exchanges.send = plaid.send = fake
+    (home / 'money' / 'pull.json').write_text('{"exchanges": [{"id": "binance"}, {"id": "okx"}, {"id": "kraken"}]}', encoding='utf-8')
+    keys = {'cv://money-binance/api_key': 'k', 'cv://money-binance/api_secret': 's', 'cv://money-okx/api_key': 'k', 'cv://money-okx/api_secret': 's', 'cv://money-okx/passphrase': 'p'}
+    ctx = plugins.Ctx(home, cfg); ctx.secret = lambda ref: keys[ref]
+    answers.update({'/sapi/v1/account/apiRestrictions': {'enableReading': True, 'enableWithdrawals': True},
+                    '/api/v5/account/config': {'code': '0', 'data': [{'perm': 'read_only'}]},
+                    '/api/v5/account/balance': {'code': '0', 'data': [{'details': [{'ccy': 'USDT', 'eq': '12.5'}]}]},
+                    '/api/v5/asset/balances': {'code': '0', 'data': [{'ccy': 'BTC', 'bal': '0.1'}]}, '/api/v5/finance/savings/balance': {'code': '0', 'data': []},
+                    '/api/v5/asset/deposit-history': {'code': '0', 'data': [{'state': '2', 'amt': '5', 'ccy': 'USDT', 'ts': '1893456000000', 'depId': '9'}]},
+                    '/api/v5/asset/withdrawal-history': {'code': '0', 'data': []}})
+    lines = []; pull.pull(home, ctx, say=lines.append)
+    assert asked.count('/sapi/v1/account/apiRestrictions') == 1 and not any(a.startswith('/sapi/v3') for a in asked), asked      # a key that can withdraw is asked nothing else
+    st = pull.state(home); assert '拒绝使用' in lines[0] and st['exchange:kraken']['waiting'] and st['exchange:okx']['ok'], (lines, st)
+    got = {(e['account'], e['currency']): e['amount'] for e in ledger.read(home) if e['source'] == 'pull:exchange:okx'}
+    assert got == {('trading', 'USDT'): 12.5, ('funding', 'BTC'): 0.1} and any(e['ref'] == 'okx-dep-9' for e in ledger.read(home))
+    answers['/api/v5/asset/balances'] = {'code': '0', 'data': []}; pull.pull(home, ctx, 'okx', say=lines.append)      # an emptied account books a 0, so its old amount goes
+    assert [e['amount'] for e in ledger.read(home) if e['source'] == 'pull:exchange:okx' and e['currency'] == 'BTC'] == [0.1, 0]
+    answers['/api/v5/account/config'] = {'code': '0', 'data': [{'perm': 'read_only,trade'}]}; pull.pull(home, ctx, 'okx', say=lines.append)
+    v = ledger.view(home); okx = [b for b in v['balances'] if b['name'] == 'okx']
+    assert okx and all(b['stale'] for b in okx) and not [p for p in v['pulls'] if p['id'] == 'exchange:okx'][0]['ok'], v      # a key that gained rights: old numbers, marked old
+    # the Plaid link page keeps only a reference to the token
+    answers['/item/public_token/exchange'] = {'item_id': 'item-000000000001', 'access_token': 'access-made-up'}; kept = {}
+    plaid.link('sandbox', {'client_id': 'c', 'secret': 's'}, home, lambda field, value: kept.setdefault(field, value) and f'cv://x/{field}')('public-made-up', 'Acme Bank')
+    assert kept == {'item_000000000001': 'access-made-up'} and 'access-made-up' not in plaid.items_path(home).read_text(encoding='utf-8')
+    print('ok: refused keys, waiting keys, balances and zeros, old numbers marked, Plaid token kept out of files')
 finally: shutil.rmtree(home, ignore_errors=True)

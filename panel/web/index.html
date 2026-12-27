@@ -405,7 +405,7 @@ function money() {
   const m = S.money, own = ui.owner, mine = x => own === 'all' || x.owner === own, part = m.months[own] || {totals: [], spend: []};
   const kinds = Object.keys(KINDS).map(k => [k, part.totals.filter(t => t.name === k)]).filter(([, ts]) => ts.length);
   const line = (a, b, c) => h('div', {class: 'money'}, h('span', null, a), h('span', {class: 'num'}, b), h('span', {class: 'faint'}, c));
-  const balances = m.balances.filter(mine), due = m.upcoming.filter(mine);
+  const balances = m.balances.filter(b => mine(b) && cash(b.amount, b.currency) !== cash(0, b.currency)), due = m.upcoming.filter(mine);
   return [
     m.error && h('div', {class: 'empty late'}, m.error),
     h('h2', null, '看谁的', h('span', {class: 'side'}, OWNERS.map(([id, name]) =>
@@ -414,8 +414,12 @@ function money() {
     due.length ? due.map(u => line(u.what, u.amount ? cash(u.amount, u.currency) : '', h('span', {class: u.days < 0 ? 'late' : u.days <= 3 ? 'soon' : null},
       `${u.due.slice(5)}　${u.days < 0 ? `过了 ${-u.days} 天` : u.days ? `还有 ${u.days} 天` : '今天'}`))) : h('div', {class: 'empty'}, '没有登记要付的'),
     h('h2', null, '账户余额', h('span', {class: 'faint'}, '通知里最近写明的')),
-    balances.length ? balances.map(b => line([b.name, b.account && h('span', {class: 'faint'}, ' ' + b.account)], cash(b.amount, b.currency), `${b.at.slice(5, 10)}　${b.memo}`))
+    balances.length ? balances.map(b => line([b.name, b.account && h('span', {class: 'faint'}, ' ' + b.account)], cash(b.amount, b.currency),
+        b.stale ? h('span', {class: 'late'}, `${b.at.slice(5, 10)}　旧数，来源现在读不到`) : `${b.at.slice(5, 10)}　${b.memo}`))
       : h('div', {class: 'empty'}, '还没有哪个账户报过余额'),
+    (m.pulls || []).length > 0 && [h('h2', null, '直接读的来源', h('span', {class: 'faint'}, '钱包、交易所、银行')),
+      m.pulls.filter(p => !p.ok).map(p => line(p.name, p.waiting ? '等着' : '读不到', h('span', {class: p.waiting ? 'soon' : 'late'}, p.error))),
+      m.pulls.some(p => p.ok) && line(`${m.pulls.filter(p => p.ok).length} 个来源读得到`, '', `最近一次 ${stampOf(m.pulls.filter(p => p.ok).map(p => p.last_ok).sort().pop())}`)],
     h('h2', null, '这个月进出', h('span', {class: 'faint'}, m.month)),
     kinds.length ? kinds.map(([k, ts]) => line(KINDS[k], ts.map(t => cash(t.amount, t.currency)).join('，'), '')) : h('div', {class: 'empty'}, '这个月还没有记录'),
     h('h2', null, '花在哪'),

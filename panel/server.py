@@ -77,7 +77,7 @@ class Panel:
         """The money tab, or an empty one that says what is wrong: a bad rule file must not take the plan down with it."""
         try: return ledger.view(self.home, now.replace(tzinfo=None))
         except Exception as e:
-            return {'month': '', 'entries': 0, 'last': None, 'balances': [], 'months': {}, 'upcoming': [], 'error': f'账本读不出来：{type(e).__name__} {str(e)[:120]}'}
+            return {'month': '', 'entries': 0, 'last': None, 'balances': [], 'months': {}, 'upcoming': [], 'pulls': [], 'error': f'账本读不出来：{type(e).__name__} {str(e)[:120]}'}
 
     def day(self, d, now):
         plan = self.days.load(d); items = []

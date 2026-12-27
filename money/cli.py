@@ -2,7 +2,7 @@
 import argparse, collections, datetime as dt, imaplib, re, time
 
 from core import plugins
-from money import ledger, mail
+from money import ledger, mail, plaid, pull
 
 FIRST, OVERLAP = 90, 3      # days read on the first run; days read again on every later one
 NAMES = {'spend': '支出', 'income': '收入', 'transfer_in': '转入', 'transfer_out': '转出', 'fee': '手续费', 'refund': '退款', 'trade': '兑换', 'balance': '余额'}
@@ -93,6 +93,23 @@ def main(argv, home, cfg):
     for name, text in (('sync', '读新的通知，记进账本'), ('show', '看汇总'), ('rebuild', '重读通知，换掉整个账本')):
         a = sub.add_parser(name, help=text); a.add_argument('--days', type=positive, default=FIRST if name == 'show' else None)
         if name == 'show': a.add_argument('--owner', choices=ledger.OWNERS, help='只看这一类归属')
+    a = sub.add_parser('pull', help='直接读钱包、ether.fi 卡、交易所和 Plaid'); a.add_argument('--only', help='只读 id 里带这几个字的来源')
+    a = sub.add_parser('plaid-link', help='在本机打开 Plaid 连接页，连一家银行'); a.add_argument('--sandbox', action='store_true', help='用 Plaid 的测试环境')
     o = ap.parse_args(argv)
     if o.c == 'show': show(home, o.days, o.owner)
+    elif o.c == 'pull': pull.pull(home, plugins.Ctx(home, cfg), o.only)
+    elif o.c == 'plaid-link': plaid_link(home, cfg, o.sandbox)
     else: {'sync': sync, 'rebuild': rebuild}[o.c](home, cfg, o.days)
+
+
+def plaid_link(home, cfg, sandbox):
+    p = pull.config(home).get('plaid')
+    if not p: raise SystemExit('money/pull.json 里还没有 "plaid"：先把 Plaid 的 client_id 和 secret 存进金库，再写上它们的 cv:// 引用')
+    ctx = plugins.Ctx(home, cfg); env = 'sandbox' if sandbox else p.get('env', 'production')
+    keys = {'client_id': ctx.secret(p['client_id']), 'secret': ctx.secret(p['sandbox_secret' if sandbox and 'sandbox_secret' in p else 'secret'])}
+    record = p.get('record', 'money-plaid-items') + ('-sandbox' if sandbox else '')
+    srv, url = plaid.serve(env, keys, home, lambda field, value: plaid.vault_put(cfg['credvault'], record, field, value))
+    print(f'连接页已在浏览器打开（只有这台电脑能打开）：{url}\n连完关掉页面，在这里按 Ctrl+C 结束。')
+    try: srv.serve_forever()
+    except KeyboardInterrupt: pass
+    finally: srv.server_close()

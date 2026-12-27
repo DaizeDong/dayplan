@@ -82,15 +82,18 @@ def view(home, now=None):
     names = {a['id']: a.get('name') or a['id'] for a in side(home, 'accounts.json', {}).get('accounts', [])}
     balances, months = {}, {o: (collections.Counter(), collections.Counter()) for o in ('all', *OWNERS)}
     for e in entries:
-        if e['kind'] == 'balance': balances[e['institution'], e['account']] = e; continue
+        if e['kind'] == 'balance': balances[e['institution'], e['account'], e['currency']] = e; continue
         if e['at'][:7] != month: continue
         for o in ('all', e['owner']):
             months[o][0][e['kind'], e['currency']] += e['amount']
             if e['kind'] == 'spend': months[o][1][e['counterparty'] or '', e['currency']] += e['amount']
     row = lambda key, v: {'name': key[0], 'currency': key[1], 'amount': round(v, 8)}
+    from money import pull      # a source that stopped answering marks its balances as old
+    pulls = pull.health(home, now); stale = {'pull:' + p['id'] for p in pulls if p['stale']}
     return {'month': month, 'entries': len(entries), 'last': entries[-1]['at'] if entries else None,
             'balances': [{'name': names.get(e['institution'], e['institution']), 'account': e['account'], 'amount': e['amount'], 'currency': e['currency'],
-                          'at': e['at'], 'memo': e['memo'], 'owner': e['owner']} for e in balances.values()],
+                          'at': e['at'], 'memo': e['memo'], 'owner': e['owner'], 'stale': e['source'] in stale} for e in balances.values() if e['amount']],
+            'pulls': pulls,
             'months': {o: {'totals': [row(k, v) for kind in KINDS for k, v in sorted(t.items()) if k[0] == kind],
                            'spend': [row(k, v) for k, v in s.most_common(10)]} for o, (t, s) in months.items()},
             'upcoming': upcoming(home, now.date())}
@@ -101,7 +104,7 @@ def fresh(entries, known=()):
     known, seen, out = set(known), set(), []
     for e in entries:
         if e['ref'] in known or e['id'] in seen: continue
-        if e['kind'] not in KINDS or not e['amount'] > 0: raise ValueError(f"bad entry from {e['source']}")
+        if e['kind'] not in KINDS or not (e['amount'] > 0 or e['kind'] == 'balance' and e['amount'] == 0): raise ValueError(f"bad entry from {e['source']}")
         seen.add(e['id']); out.append({k: e[k] for k in FIELDS})
     return out
 
@@ -135,8 +138,8 @@ def summary(entries, days, now=None):
     since = ((now or dt.datetime.now()) - dt.timedelta(days=days)).isoformat()
     months, spend, balances = collections.defaultdict(collections.Counter), collections.Counter(), {}
     for e in sorted(entries, key=lambda e: e['at']):
-        if e['kind'] == 'balance': balances[e['institution'], e['account']] = e; continue
+        if e['kind'] == 'balance': balances[e['institution'], e['account'], e['currency']] = e; continue
         if e['at'] < since: continue
         months[e['at'][:7]][e['kind'], e['currency']] += e['amount']
         if e['kind'] == 'spend': spend[e['counterparty'] or '?', e['currency']] += e['amount']
-    return {'months': {m: dict(c) for m, c in sorted(months.items())}, 'spend': spend.most_common(15), 'balances': list(balances.values())}
+    return {'months': {m: dict(c) for m, c in sorted(months.items())}, 'spend': spend.most_common(15), 'balances': [b for b in balances.values() if b['amount']]}

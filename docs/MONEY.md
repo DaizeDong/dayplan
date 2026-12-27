@@ -22,10 +22,10 @@ If one mailbox cannot be read, nothing is booked and the run says which one. Fix
 
 ## What It Does Not Do
 
-- It does not log in to a bank or an exchange.
-- It does not know a balance unless a notice states one.
+- `sync` does not log in to a bank or an exchange. `pull` uses only read only keys and Plaid.
+- `sync` does not know a balance unless a notice states one.
 - It does not convert currencies or add two of them together.
-- It sends nothing. The only connection is to Gmail, read only. No mail is marked as read.
+- `sync` sends nothing. Its only connection is to Gmail, read only. No mail is marked as read. `pull` only reads.
 
 ## What Is Recognised
 
@@ -49,11 +49,11 @@ The ledger is `<your folder>/money/ledger.jsonl`. Each line is one JSON object. 
 | `institution` | Name of the parser, such as `venmo` |
 | `account` | Short label from the notice, such as the last 4 digits. Empty when the notice has none |
 | `kind` | `spend`, `income`, `transfer_in`, `transfer_out`, `fee`, `refund`, `trade` or `balance` |
-| `amount` | Positive number |
+| `amount` | Positive number. A `balance` may be 0: the account is empty |
 | `currency` | As in the notice |
 | `counterparty` | Who was paid, or who paid |
 | `memo` | A few words of detail |
-| `source` | `mail:<parser name>` |
+| `source` | `mail:<parser name>`, `pull:<source>` for a balance read by `money pull`, `api:`, `chain:` or `plaid:` for a movement it read |
 | `ref` | Hash of the mailbox and the Message-ID. One mail is never booked twice |
 
 A payment to a person or a shop is `spend`. A payment from a person is `income`. Bank transfers, wires, bill payments, crypto deposits and crypto withdrawals are `transfer_in` or `transfer_out`, because they often go to an account of your own. A `trade` holds what was given; the memo holds what was received. The memo of a card statement `balance` says whether it is owed or in your favor.
@@ -105,6 +105,51 @@ The panel has a tab 钱 that shows what falls due, the last known balances, this
 ```json
 {"accounts": [{"id": "venmo", "name": "Venmo"}]}
 ```
+
+## Read Straight From The Source
+
+Notices miss a lot. `money pull` asks the places that hold the money instead. What it reads is `<your folder>/money/pull.json`:
+
+```json
+{
+  "etherscan": "cv://explorer/api_key",
+  "wallets": [
+    {"id": "main-eth", "name": "Main wallet", "institution": "metamask", "chain": "ethereum", "address": "0x..."},
+    {"id": "card", "name": "Card", "institution": "etherfi", "kind": "etherfi", "chain": "optimism", "address": "0x..."}
+  ],
+  "exchanges": [{"id": "binance", "via": "my-server"}, {"id": "okx"}],
+  "plaid": {"env": "production", "client_id": "cv://plaid/client_id", "secret": "cv://plaid/secret"}
+}
+```
+
+| Part | What It Reads |
+|---|---|
+| `wallets` | By address from public nodes, no key. EVM chains (`ethereum`, `arbitrum`, `optimism`, `base`, `bsc`, `polygon`, `linea`, `xlayer`): the native coin and USDC, USDT, WETH, weETH where known. With `etherscan` set, also their movements on the chains a free Etherscan key covers. `bitcoin`, `solana`, `aptos`, `sui`: the balance |
+| `"kind": "etherfi"` | An ether.fi Cash account on OP Mainnet: collateral and debt from its debt manager, and every card payment from its Spend events. A payment has an amount in USD and no shop name |
+| `exchanges` | Binance, OKX, Bitget, Bybit, Kraken, Gate, HTX, Coinbase, Gemini: balances, deposits and withdrawals |
+| `plaid` | Every bank linked with `money plaid-link`: balances, new transactions, and holdings of investment accounts |
+
+Never give a seed phrase or a private key. An address is all a wallet needs.
+
+### Exchange Keys
+
+Make one key per exchange and tick only reading. The keys live in credvault as `money-<id>` with `api_key`, `api_secret` and, for OKX and Bitget, `passphrase`. `keys` in an entry names another record.
+
+Before anything else, `pull` asks the exchange what the key may do. A key that may also trade, withdraw or move funds is refused and nothing else is asked with it. Kraken and Gate cannot report this. There it asks for an order that is only checked and for a withdrawal, both with arguments that cannot succeed, and goes on only when both are refused for lack of rights. Coinbase needs a key with an ECDSA private key.
+
+`via` names an SSH host. The connection then leaves from that machine, for exchanges that refuse your country. The tunnel carries encrypted bytes only, so the keys stay here. Bind the key to that machine's address.
+
+### Plaid
+
+1. Make a Plaid team and save its `client_id` and `secret` in credvault. Write their references in `"plaid"`.
+2. Run `money plaid-link`. A page opens that only this computer can reach. Pick a bank in Plaid's window and log in there.
+3. The access token goes straight into credvault. `money/plaid.json` keeps the bank's name, the item id and the reference.
+
+`--sandbox` uses Plaid's test environment, with `sandbox_secret` when it is set. Plaid counts positive amounts as money out. Transactions Plaid changes or removes later are not changed in the ledger.
+
+### When A Source Stops Answering
+
+Each run writes `<your folder>/money/pull-state.json`: when each source last worked and its last error. A source that failed, or has not worked for 36 hours, marks its balances in the panel as old. One that is still waiting for a key shows as waiting. An account that disappears gets a balance of 0.
 
 ## Add A Parser
 
