@@ -418,6 +418,7 @@ function money() {
         b.stale ? h('span', {class: 'late'}, `${b.at.slice(5, 10)}　旧数，来源现在读不到`) : `${b.at.slice(5, 10)}　${b.memo}`))
       : h('div', {class: 'empty'}, '还没有哪个账户报过余额'),
     (m.pulls || []).length > 0 && [h('h2', null, '直接读的来源', h('span', {class: 'faint'}, '钱包、交易所、银行')),
+      m.pulls.filter(p => p.ok && p.note).map(p => line(p.name, '读得到', h('span', {class: 'soon'}, p.note))),
       m.pulls.filter(p => !p.ok).map(p => line(p.name, p.waiting ? '等着' : '读不到', h('span', {class: p.waiting ? 'soon' : 'late'}, p.error))),
       m.pulls.some(p => p.ok) && line(`${m.pulls.filter(p => p.ok).length} 个来源读得到`, '', `最近一次 ${stampOf(m.pulls.filter(p => p.ok).map(p => p.last_ok).sort().pop())}`)],
     h('h2', null, '这个月进出', h('span', {class: 'faint'}, m.month)),

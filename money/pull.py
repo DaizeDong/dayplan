@@ -23,6 +23,9 @@ def state(home):
     return json.loads(f.read_text(encoding='utf-8')) if f.exists() else {}
 
 
+notes = {}      # source id -> a remark for the panel, such as rights that could not be checked
+
+
 def sources(home, ctx):
     """(source id, display name, reader) for everything pull.json names. A reader takes the saved cursor and returns
     (balances [(account, currency, amount)], entries, cursor)."""
@@ -34,11 +37,11 @@ def sources(home, ctx):
                     lambda cur, w=w: (lambda b, e, c: ([(w['id'] if w.get('kind') != 'etherfi' else a, ccy, v) for a, ccy, v in b], e, c))(*chain.read(w, keys, cur))))
     for x in cfg.get('exchanges', []):
         kind = exchanges.KINDS[x.get('use', x['id'])]
-        def run(cur, x=x, kind=kind):
+        def run(cur, x=x, kind=kind, sid=f"exchange:{x['id']}"):
             rec = x.get('keys', f"cv://money-{x['id']}")
             try: got = {f: key(f'{rec}/{f}') for f in kind.fields}
             except Exception: raise Waiting(f"金库里还没有 {rec[5:]} 的只读密钥")
-            ex = kind(got, x.get('via'), x['id']); ex.check()
+            ex = kind(got, x.get('via'), x['id']); ex.check(); notes[sid] = '这家查不到密钥的权限，建密钥时请只勾读取' if ex.unverified else ''
             since = float(cur) if cur else time.time() - 89 * 86400
             return list(ex.balances()), list(ex.flows(since)), time.time() - 3 * 86400
         out.append((f"exchange:{x['id']}", x.get('name', x['id']), x['id'], run))
@@ -76,6 +79,15 @@ def snapshot(sid, institution, balances, old, now):
     return out
 
 
+def keep_junk(home, entries):
+    """Address poisoning and crumbs go to money/junk.jsonl, apart from the ledger, so they can be looked at but are never counted."""
+    f = pathlib.Path(home) / 'money' / 'junk.jsonl'
+    known = {json.loads(l)['ref'] for l in f.read_text(encoding='utf-8').splitlines() if l.strip()} if f.exists() else set()
+    new = [e for e in entries if e['ref'] not in known]
+    if new:
+        with open(f, 'a', encoding='utf-8', newline='\n') as out: out.write(''.join(json.dumps({k: e[k] for k in ledger.FIELDS}, ensure_ascii=False) + '\n' for e in new))
+
+
 def pull(home, ctx, only=None, say=print):
     st, booked = state(home), 0
     try: found = sources(home, ctx)
@@ -86,8 +98,10 @@ def pull(home, ctx, only=None, say=print):
         s.update(name=name, at=now.isoformat())
         try:
             balances, entries, cursor = run(s.get('cursor'))
-            new = ledger.append(home, snapshot(sid, institution, balances, ledger.read(home), now) + entries)
-            s.update(ok=True, last_ok=now.isoformat(), error='', waiting=False, cursor=cursor); booked += len(new)
+            junk = [e for e in entries if e.get('junk')]
+            if junk: keep_junk(home, junk)
+            new = ledger.append(home, snapshot(sid, institution, balances, ledger.read(home), now) + [e for e in entries if not e.get('junk')])
+            s.update(ok=True, last_ok=now.isoformat(), error='', waiting=False, cursor=cursor, note=notes.get(sid, '')); booked += len(new)
             say(f'{name}：读到了，{len([b for b in balances if b[2] > 1e-9])} 个余额，新记 {len(new)} 笔')
         except Waiting as e: s.update(ok=False, waiting=True, error=str(e)); say(f'{name}：等着，{e}')
         except exchanges.Refused as e: s.update(ok=False, waiting=False, error=str(e)); say(f'{name}：拒绝使用，{e}')
@@ -102,6 +116,6 @@ def health(home, now=None):
     now = now or dt.datetime.now(); out = []
     for sid, s in sorted(state(home).items()):
         last = dt.datetime.fromisoformat(s['last_ok']) if s.get('last_ok') else None
-        out.append({'id': sid, 'name': s.get('name', sid), 'ok': bool(s.get('ok')), 'waiting': bool(s.get('waiting')), 'error': s.get('error', ''),
+        out.append({'id': sid, 'name': s.get('name', sid), 'ok': bool(s.get('ok')), 'waiting': bool(s.get('waiting')), 'error': s.get('error', ''), 'note': s.get('note', ''),
                     'last_ok': s.get('last_ok'), 'stale': not s.get('ok') or not last or now - last > dt.timedelta(hours=STALE_HOURS)})
     return out

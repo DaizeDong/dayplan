@@ -131,11 +131,13 @@ Notices miss a lot. `money pull` asks the places that hold the money instead. Wh
 
 Never give a seed phrase or a private key. An address is all a wallet needs.
 
+Strangers send crumbs to a wallet from addresses that copy the first and last characters of one you paid, hoping you copy the wrong one later. An incoming crumb, or any payment from such a look alike, is kept in `<your folder>/money/junk.jsonl` and never reaches the ledger. Tokens off the list above are never read, since they have no fair price.
+
 ### Exchange Keys
 
 Make one key per exchange and tick only reading. The keys live in credvault as `money-<id>` with `api_key`, `api_secret` and, for OKX and Bitget, `passphrase`. `keys` in an entry names another record.
 
-Before anything else, `pull` asks the exchange what the key may do. A key that may also trade, withdraw or move funds is refused and nothing else is asked with it. Kraken and Gate cannot report this. There it asks for an order that is only checked and for a withdrawal, both with arguments that cannot succeed, and goes on only when both are refused for lack of rights. Coinbase needs a key with an ECDSA private key.
+Before anything else, `pull` asks the exchange what the key may do. A key that may also trade, withdraw or move funds is refused and nothing else is asked with it. Gate has no way to report this. Its key is used only to read, and the panel says its rights could not be checked: tick only reading when you make it. `pull` never sends an order or a withdrawal to any exchange. Coinbase needs a key with an ECDSA private key.
 
 `via` names an SSH host. The connection then leaves from that machine, for exchanges that refuse your country. The tunnel carries encrypted bytes only, so the keys stay here. Bind the key to that machine's address.
 

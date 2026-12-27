@@ -110,5 +110,13 @@ try:
     answers['/item/public_token/exchange'] = {'item_id': 'item-000000000001', 'access_token': 'access-made-up'}; kept = {}
     plaid.link('sandbox', {'client_id': 'c', 'secret': 's'}, home, lambda field, value: kept.setdefault(field, value) and f'cv://x/{field}')('public-made-up', 'Acme Bank')
     assert kept == {'item_000000000001': 'access-made-up'} and 'access-made-up' not in plaid.items_path(home).read_text(encoding='utf-8')
-    print('ok: refused keys, waiting keys, balances and zeros, old numbers marked, Plaid token kept out of files')
+    # address poisoning: a crumb, and a payment from a look alike of an address this wallet paid, are junk
+    from money import chain
+    me, payee, twin = '0x' + 'a' * 40, '0x1234' + 'b' * 32 + '5678', '0x1234' + 'c' * 32 + '5678'
+    usdc = chain.TOKENS['ethereum']['USDC']
+    tx = lambda f, t, v, n: {'hash': f'0x{n}', 'logIndex': '1', 'from': f, 'to': t, 'value': str(v), 'tokenDecimal': '6', 'contractAddress': usdc, 'timeStamp': '1893456000'}
+    chain.time.sleep = lambda s: None; chain.send = lambda m, host, path, *a, **k: (200, {'result': [] if 'txlist' in path else [tx(me, payee, 50_000_000, 1), tx(twin, me, 2_000_000, 2), tx(payee, me, 900, 3), tx(payee, me, 7_000_000, 4)]})
+    got = {e['id'].split('-')[2]: bool(e.get('junk')) for e in chain.scan({'id': 'w', 'institution': 'w', 'chain': 'ethereum', 'address': me}, 'k')}
+    assert got == {'0x1': False, '0x2': True, '0x3': True, '0x4': False}, got
+    print('ok: refused keys, waiting keys, balances and zeros, old numbers marked, Plaid token kept out of files, poisoning kept out')
 finally: shutil.rmtree(home, ignore_errors=True)

@@ -46,8 +46,23 @@ def evm(w, keys):
     return out, list(scan(w, keys.get('etherscan'))) if chain in SCAN and keys.get('etherscan') else [], None
 
 
+DUST = {'USDC': 0.1, 'USDT': 0.1, 'ETH': 0.0005, 'WETH': 0.0005, 'weETH': 0.0005, 'BNB': 0.0002, 'POL': 0.5, 'OKB': 0.002}
+
+
 def scan(w, key):
-    """Movements of the native coin and the listed tokens, newest 500 of each kind."""
+    """Movements of the native coin and the listed tokens, newest 500 of each kind. Tokens off the list are never read:
+    they have no fair price. An incoming crumb, or a payment from an address that copies the start and end of one this
+    wallet paid, is address poisoning: it is marked `junk` and kept out of the ledger."""
+    rows = list(_scan(w, key))
+    paid = {e['_other'] for e in rows if e['kind'] == 'transfer_out'}
+    for e in rows:
+        o = e.pop('_other')
+        twin = any(o != p and o[2:6] == p[2:6] and o[-4:] == p[-4:] for p in paid)
+        if e['kind'] == 'transfer_in' and (twin or e['amount'] < DUST.get(e['currency'], 0)): e['junk'] = True
+        yield e
+
+
+def _scan(w, key):
     chain, a = w['chain'], w['address'].lower(); mine = {v.lower(): k for k, v in TOKENS.get(chain, {}).items()}
     for action in ('txlist', 'tokentx'):
         q = f"chainid={SCAN[chain]}&module=account&action={action}&address={a}&page=1&offset=500&sort=desc&apikey={key}"
@@ -65,7 +80,7 @@ def scan(w, key):
             ref = f"chain-{chain}-{t['hash']}-{t.get('logIndex', 'tx')}-{a[-6:]}"
             yield {'id': ref, 'at': dt.datetime.fromtimestamp(int(t['timeStamp'])).isoformat(), 'institution': w['institution'], 'account': w['id'],
                    'kind': 'transfer_out' if out else 'transfer_in', 'amount': amount, 'currency': sym, 'counterparty': f'address ending {other[-4:]}',
-                   'memo': chain, 'source': f"chain:{w['id']}", 'ref': ref}
+                   'memo': chain, 'source': f"chain:{w['id']}", 'ref': ref, '_other': other.lower()}
 
 
 def bitcoin(w, keys):

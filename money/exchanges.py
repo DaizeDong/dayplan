@@ -1,9 +1,8 @@
 """Read only access to crypto exchanges: one class per exchange, one list in <home>/money/pull.json.
 
 Every exchange first answers `check()`. A key that may trade, withdraw or move funds is refused before anything
-else is asked, and the run says to make a new key that can only read. Where an exchange cannot report the rights
-of a key, `check()` asks for something a reading key may not do, with arguments that cannot succeed, and accepts
-only the answer that the right is missing.
+else is asked, and the run says to make a new key that can only read. Gate cannot report the rights of a key: it is
+marked `unverified`, used only to read, and the panel says so. Nothing here ever sends an order or a withdrawal.
 
 Each exchange gives `balances()` as (account, currency, amount) and `flows(since)` as ledger entries.
 `send` is the only way out, so tests can put made up answers in its place.
@@ -28,7 +27,7 @@ class Refused(Exception):
 
 
 class Exchange:
-    host = ''; via = None; name = ''; fields = ('api_key', 'api_secret')
+    host = ''; via = None; name = ''; fields = ('api_key', 'api_secret'); unverified = False
 
     def __init__(self, keys, via=None, name=None):
         self.key, self.secret = keys['api_key'], keys['api_secret']; self.passphrase = keys.get('passphrase', '')
@@ -193,15 +192,12 @@ class Kraken(Exchange):
     def private(self, name, **args):
         return self.call('POST', f'/0/private/{name}', args)
 
+    READ = {'query-funds', 'query-open-trades', 'query-closed-trades', 'query-ledger', 'export-data', 'create-ws-token'}
+
     def check(self):
-        """Kraken cannot list the rights of a key. Ask for two things only a wider key may do, with arguments that cannot
-        succeed: an order that is only checked, on a pair that does not exist, and the fee of a withdrawal to a saved
-        address that does not exist. Anything but 'permission denied' means the right is there."""
-        rights = []
-        for what, name, args in (('交易', 'AddOrder', dict(pair='DAYPLANNONE', type='buy', ordertype='limit', price='1', volume='0', validate='true')),
-                                 ('提现', 'WithdrawInfo', dict(asset='XXBT', key='dayplan-none', amount='0'))):
-            if 'EGeneral:Permission denied' not in self.private(name, **args).get('error', []): rights.append(what)
-        refuse_if(rights, 'kraken')
+        r = self.private('GetApiKeyInfo')      # needs no right of its own
+        if r.get('error'): raise RuntimeError(f"kraken GetApiKeyInfo：{r['error']}")
+        refuse_if(sorted(set(r['result'].get('permissions', [])) - self.READ), 'kraken')
 
     def balances(self):
         r = self.private('Balance')
@@ -226,15 +222,11 @@ class Gate(Exchange):
         sign = _hmac(self.secret, msg, hashlib.sha512).hexdigest()
         return send(method, host, '/api/v4' + path + ('?' + q if q else ''), {'KEY': self.key, 'Timestamp': ts, 'SIGN': sign, 'Content-Type': 'application/json'}, b or None)
 
+    unverified = True
+
     def check(self):
-        """Gate cannot list the rights of a key either. An order for a pair that does not exist and a withdrawal of nothing
-        in a currency that does not exist are both refused; only a refusal that names the key's rights counts."""
-        rights = []
-        for what, path, body in (('交易', '/spot/orders', {'currency_pair': 'DAYPLAN_NONE', 'side': 'buy', 'amount': '0', 'price': '1'}),
-                                 ('提现', '/withdrawals', {'currency': 'DAYPLANNONE', 'amount': '0', 'address': 'none', 'chain': 'NONE'})):
-            status, got = self.request('POST', path, {}, body, self.host)
-            if not (status in (401, 403) and isinstance(got, dict) and got.get('label') in ('FORBIDDEN', 'READ_ONLY', 'KEY_NOT_ALLOWED', 'INVALID_KEY_PERMISSION')): rights.append(what)
-        refuse_if(rights, 'gate')
+        """Gate has no question that reports the rights of a key. Nothing is tried in their place: the key is used to read,
+        and the panel says that its rights could not be checked."""
 
     def balances(self):
         for a in self.call('GET', '/spot/accounts'): yield 'spot', a['currency'], _num(a.get('available')) + _num(a.get('locked'))
