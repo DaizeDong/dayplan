@@ -139,7 +139,7 @@ Make one key per exchange and tick only reading. The keys live in credvault as `
 
 Before anything else, `pull` asks the exchange what the key may do. A key that may also trade, withdraw or move funds is refused and nothing else is asked with it. Gate has no way to report this. Its key is used only to read, and the panel says its rights could not be checked: tick only reading when you make it. `pull` never sends an order or a withdrawal to any exchange. Coinbase needs a key with an ECDSA private key.
 
-`via` names an SSH host. The connection then leaves from that machine, for exchanges that refuse your country. The tunnel carries encrypted bytes only, so the keys stay here. Bind the key to that machine's address.
+`host` replaces the exchange's API address, for an account that belongs to another site of the same exchange, such as `eea.okx.com` or `us.okx.com` for OKX. `via` names an SSH host. The connection then leaves from that machine, for exchanges that refuse your country. The tunnel carries encrypted bytes only, so the keys stay here. Bind the key to that machine's address.
 
 ### Plaid
 

@@ -41,7 +41,7 @@ def sources(home, ctx):
             rec = x.get('keys', f"cv://money-{x['id']}")
             try: got = {f: key(f'{rec}/{f}') for f in kind.fields}
             except Exception: raise Waiting(f"金库里还没有 {rec[5:]} 的只读密钥")
-            ex = kind(got, x.get('via'), x['id']); ex.check(); notes[sid] = '这家查不到密钥的权限，建密钥时请只勾读取' if ex.unverified else ''; expiry[sid] = ex.expires
+            ex = kind(got, x.get('via'), x['id'], x.get('host')); ex.check(); notes[sid] = '这家查不到密钥的权限，建密钥时请只勾读取' if ex.unverified else ''; expiry[sid] = ex.expires
             since = float(cur) if cur else time.time() - 89 * 86400
             return list(ex.balances()), list(ex.flows(since)), time.time() - 3 * 86400
         out.append((f"exchange:{x['id']}", x.get('name', x['id']), x['id'], run))

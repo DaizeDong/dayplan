@@ -29,9 +29,9 @@ class Refused(Exception):
 class Exchange:
     host = ''; via = None; name = ''; fields = ('api_key', 'api_secret'); unverified = False; expires = None      # the day the key stops working, when the exchange says
 
-    def __init__(self, keys, via=None, name=None):
+    def __init__(self, keys, via=None, name=None, host=None):
         self.key, self.secret = keys['api_key'], keys['api_secret']; self.passphrase = keys.get('passphrase', '')
-        self.via = via or self.via; self.name = name or self.name
+        self.via = via or self.via; self.name = name or self.name; self.host = host or self.host
 
     def call(self, method, path, query=None, body=None, host=None):
         status, got = self.request(method, path, dict(query or {}), body, host or self.host)
@@ -93,6 +93,7 @@ class OKX(Exchange):
 
     def data(self, path, query=None):
         r = self.call('GET', path, query)
+        if str(r.get('code')) == '50119': raise RuntimeError(f'okx 在 {self.host} 上找不到这把密钥：它可能属于 OKX 的另一个站，在 pull.json 里给这一项加 "host"，欧洲站是 eea.okx.com，美国站是 us.okx.com')
         if str(r.get('code')) != '0': raise RuntimeError(f"okx {path}：{r.get('msg')}")
         return r['data']
 
