@@ -8,7 +8,7 @@ import collections, datetime as dt, pathlib, re, subprocess, time
 
 TITLE = '手机通知'
 NEEDS = 'adb, the phone plugged in with USB debugging allowed'
-NOISE = r'android|com\.android\.(systemui|vending|settings)|com\.termux.*'
+NOISE = r'android|com\.android\.(systemui|vending|settings|mtp)|com\.termux.*'
 
 
 def value(record, name):
@@ -27,7 +27,7 @@ def collect(since, cfg, ctx):
         app, at = re.search(r'pkg=([\w.]+)', r), re.search(r'mUpdateTimeMs=(\d+)', r)
         if not app or not at or int(at[1]) / 1000 <= since or skip.match(app[1]) or 'ONGOING_EVENT' in r[:4000]: continue
         title, text = value(r, 'title'), value(r, 'bigText') or value(r, 'text')
-        if not (title or text) or dull.search(title): continue
+        if not text or dull.search(title): continue
         seen.setdefault((app[1], title, text), int(at[1]) / 1000)
     out = collections.defaultdict(list)
     for (app, title, text), t in sorted(seen.items(), key=lambda x: x[1]):
