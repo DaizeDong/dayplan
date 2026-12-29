@@ -54,8 +54,9 @@ def _archive(root, day):
     return len(gone)
 
 
-def view(root):
-    """Every open item with a short reference (B3, A1 ...): the text shown to the model, and ref -> (list, its line)."""
+def view(root, notes=lambda text: ()):
+    """Every open item with a short reference (B3, A1 ...): the text shown to the model, and ref -> (list, its line).
+    notes(text) gives the lines shown under an item."""
     out, refs = [], {}
     for name, f in LISTS.items():
         n = sec = 0
@@ -66,20 +67,21 @@ def view(root):
             if m and m.group(2) == ' ':
                 n += 1; refs[f'{LETTER[name]}{n}'] = (name, ln)
                 out.append(f'{m.group(1)}{LETTER[name]}{n}. {m.group(3)}')
+                out += [f'{m.group(1)}    {note}' for note in notes(m.group(3))]
     out.append(f'\n### {OUT}（不许再加回，除非有更新的证据）\n' + '\n'.join(l for l in lines(root, OUT) if l.startswith('- ')))
     return '\n'.join(out), refs
 
 
-def apply(root, ops, refs, when=None):
+def apply(root, ops, refs, when=None, after=None):
     """Carry out the model's operations. Each one is checked here, so a bad answer changes nothing it should not.
-    Returns the lines written to changes.md."""
+    Returns the lines written to changes.md. `after` is filled with ref -> the item's text now, None when it left the lists."""
     from . import day      # the day plan and the panel change the same files, so the same lock is held here
-    with day.locked(root): log, renamed = _apply(root, ops, refs, when)
+    with day.locked(root): log, renamed = _apply(root, ops, refs, when, {} if after is None else after)
     if renamed: day.Days(root).relink(renamed)
     return log
 
 
-def _apply(root, ops, refs, when=None):
+def _apply(root, ops, refs, when, after):
     stamp = f'{when or dt.datetime.now():%m-%d %H:%M}'
     files = {n: lines(root, f) for n, f in LISTS.items()}
     before = {n: list(v) for n, v in files.items()}
@@ -125,34 +127,43 @@ def _apply(root, ops, refs, when=None):
                     added += 1
                     if added > MAX_ADD: to = 'hold'
                 put(to, [f'- [ ] {text}'])
+                if op.get('ref'): after[op['ref']] = text
                 log.append(f'- {stamp} [新增到 {to}] {t}{SEP}{note}')
                 continue
             name, ln = refs[op['ref']]
+            if name == 'closed':      # only a thread is left of it; new evidence can put it back
+                if kind != 'move': raise ValueError('已经结了的事只能用 move 重新打开')
+                text = re.sub(r'\s+', ' ', str(op.get('text') or ln)).strip()
+                put(op['to'], [f'- [ ] {text}']); after[op['ref']] = text
+                log.append(f"- {stamp} [重新打开到 {op['to']}] {title(text)}{SEP}{note}")
+                continue
             span = block(name, ln)
             if not span: raise ValueError('这一条刚被本人改过或勾掉了')
-            i, j = span; ls = files[name]; t = title(ITEM.match(ln).group(3))
+            i, j = span; ls = files[name]; t = title(ITEM.match(ln).group(3)); now = ITEM.match(ln).group(3)
             if kind == 'close':
                 if not ev: raise ValueError('关闭没有证据')
                 if name == 'backlog': ls[i:j] = [re.sub(r'- \[ \]', '- [x]', x, 1) for x in ls[i:j]]
                 else: del ls[i:j]
+                now = None
                 log.append(f'- {stamp} [办完] {t}{SEP}{note}')
             elif kind == 'drop':
-                del ls[i:j]; ruled.append(f'- {stamp[:5]} {t}{SEP}{why}'); banned.add(t)
+                del ls[i:j]; ruled.append(f'- {stamp[:5]} {t}{SEP}{why}'); banned.add(t); now = None
                 log.append(f'- {stamp} [移出] {t}{SEP}{note}')
             elif kind == 'update':
                 text = re.sub(r'\s+', ' ', str(op['text'])).strip()
                 ls[i] = f'{ITEM.match(ln).group(1)}- [ ] {text}'
-                renamed.append((ITEM.match(ln).group(3), text))
+                renamed.append((now, text)); now = text
                 log.append(f'- {stamp} [改写] {t} → {title(text)}{SEP}{note}')
             elif kind == 'move':
                 moved = ls[i:j]
                 if op.get('text'):
-                    renamed.append((ITEM.match(ln).group(3), re.sub(r'\s+', ' ', str(op['text'])).strip()))
-                    moved[0] = f"- [ ] {renamed[-1][1]}"
+                    text = re.sub(r'\s+', ' ', str(op['text'])).strip()
+                    renamed.append((now, text)); moved[0] = f'- [ ] {text}'; now = text
                 moved[0] = moved[0].lstrip()
                 del ls[i:j]; put(op['to'], moved)
                 log.append(f"- {stamp} [挪到 {op['to']}] {t}{SEP}{note}")
             else: raise ValueError(f'不认识的操作 {kind}')
+            after[op['ref']] = now
         except (KeyError, ValueError, TypeError) as e:
             log.append(f"- {stamp} [没执行] {str(op)[:120]}{SEP}{e if isinstance(e, ValueError) else '缺少字段或引用不存在'}")
     for n, ls in files.items():
