@@ -15,6 +15,9 @@ sync.json
 state.json
 sync.lock
 news.md
+later.md
+for-agent.md
+threads.json
 inbox/
 *.dpapi
 *.key

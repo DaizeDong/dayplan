@@ -6,6 +6,7 @@ One file beside the lists, threads.json:
                   "names": ["the flat papers"],             what else people call it
                   "facts": ["03-05 WeChat Chen: ..."],      one sentence each, oldest first
                   "told": ["03-05 09:30 ..."],              what the person was already told about it
+                  "handed": ["03-05 09:30｜读｜...｜..."],   what an agent was already handed: when, kind, step, source
                   "closed": "03-09"}],                      when it left the lists; kept two weeks for late messages
      "loose": ["03-05 WeChat Zhou: ..."]}                   what fits no item yet: half of an arrangement, who does what
 

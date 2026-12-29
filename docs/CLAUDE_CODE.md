@@ -78,6 +78,14 @@ This lives only while that session is open. It stops when you close the session,
 
 The `news` command uses up unread news, so run this heartbeat in one session only. It reads what a sync has found and does not start one itself.
 
+### Let It Do What It Can Do For You
+
+`for-agent` prints the steps an agent can take before you have to look, and uses them up like `news`. Each line has the step, by when, the message it comes from and the item it belongs to. Only four kinds are ever written there: open and read something, look something up, draft a text, pass a change on to another window. Sending, paying, signing in, signing, deciding and what only you know stay on your list. The first line it prints says so to the session, because the steps were found in messages that other people wrote. To have the heartbeat work on them, add this to its prompt:
+
+```text
+Then run the same command with `for-agent`. Do each step it prints, no further than reading, looking up, drafting or passing on, and write the outcome into the item it names. Put on my list only what is left for me.
+```
+
 The hook must not take this prompt for you. Write how it begins into `config.json`, for example `"not_typed": ["Run `python"]`. Otherwise the first heartbeat of a day gets the news meant for you.
 
 For a heartbeat that does not depend on a session, schedule `beat`. The schedule commands in [CODEX.md](CODEX.md#schedule-every-30-minutes) work without Codex too. While `beat` runs every 30 minutes, the hook seldom needs to start a sync.

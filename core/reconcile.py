@@ -1,10 +1,11 @@
 """Decide what the new evidence changes in the lists. The model reads the person's rules, the stable facts, the
 lists with what is known about each item, and what is new. It first says which items each message is about, then
 answers with operations; core/store.py checks and carries them out, core/threads.py remembers the rest. For what the
-person may have to hear it only fills in fields: worth() below decides whether to say it now, later or not at all."""
+person may have to hear it only fills in fields: worth() below decides whether to say it now, later or not at all.
+core/handoff.py then asks what an agent can do first."""
 import datetime as dt, pathlib, re
 
-from . import runner, store
+from . import handoff, runner, store
 from .day import Days
 from .threads import TOLD, Threads, day_of
 
@@ -116,15 +117,18 @@ def worth(entry, thread, now, changed=False):
     return '' if not changed and (before('told') or (level == 'later' and before('later'))) else level
 
 
-def speak(threads, tell, known, changed=()):
+def speak(threads, tell, known, changed=(), handed={}):
     """What the person is told: {'now': [...], 'later': [...]}, each remembered with its item. At most one question,
-    and only when a wrong record would cost something; else the most likely reading was recorded as 可能."""
+    and only when a wrong record would cost something; else the most likely reading was recorded as 可能. handed: what an
+    agent was just given, and whether the person can only know after it what to do. Then they hear the outcome instead,
+    unless it cannot wait and is clear, or somebody waits for them."""
     said, asked = {'now': [], 'later': []}, False
     for entry in tell:
         t = known.get(entry.get('ref')); t = t if isinstance(t, dict) else None
         level, text = worth(entry, t, threads.now, entry.get('ref') in changed), str(entry.get('say') or '').strip()
         if entry.get('ask') and entry.get('loss') is True and not asked: text, asked = str(entry['ask']).strip(), True
         if not level or not text: continue
+        if (first := handed.get(entry.get('ref'))) is not None and (level == 'later' or first and entry.get('waiting') is not True): continue
         said[level].append(text); line = f"{text}｜{str(entry.get('by') or '').strip()}"
         if t is not None and level == 'now': threads.tell(t, line)
         elif t is not None: t['later'] = (t.get('later', []) + [line])[-TOLD:]
@@ -151,7 +155,7 @@ def remember(threads, read, known, after):
 
 
 def run(root, evidence, cfg=None, dry=False, home=None):
-    """One pass. Returns (lines for changes.md, what to say now and later, the operations as the model gave them)."""
+    """One pass. Returns (lines for changes.md, what to say now, later and to the agent, the operations as the model gave them)."""
     now = dt.datetime.now(); threads = Threads(root, now)
     prompt, refs, known = build(root, evidence, threads, now)
     answer = runner.as_json(runner.ask(prompt, cfg, home))
@@ -159,8 +163,12 @@ def run(root, evidence, cfg=None, dry=False, home=None):
     if not isinstance(ops, list) or not isinstance(read, list): raise RuntimeError('模型的回答不是约定的格式')
     if not isinstance(tell := answer.get('tell') or [], list): raise RuntimeError('模型的回答不是约定的格式')
     tell = [x for x in tell if isinstance(x, dict)]
-    if dry: return [], speak(threads, tell, known), ops
+    if dry: return [], {**speak(threads, tell, known), 'agent': []}, ops      # the second question is about lists that were changed
     log = store.apply(root, ops, refs, after=after)
     remember(threads, [r for r in read if isinstance(r, dict)], known, after)
-    said = speak(threads, tell, known, after); threads.save()
-    return log, said, ops
+    threads.save()
+    sayings = {x['ref']: [str(x.get('say') or '')] for x in tell if isinstance(known.get(x.get('ref')), dict) and worth(x, known[x['ref']], now, x['ref'] in after)}
+    touched = {ref: known[ref] for ref in dict.fromkeys([*after, *sayings]) if isinstance(known.get(ref), dict)}
+    lines, handed, moved = handoff.run(threads.root, threads, touched, sayings, after, cfg, home)
+    said = {**speak(threads, tell, known, after, handed), 'agent': lines}; threads.save()
+    return log + moved, said, ops

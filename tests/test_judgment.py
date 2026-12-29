@@ -2,7 +2,7 @@
 import datetime as dt, json, pathlib, shutil, sys, tempfile
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent; sys.path.insert(0, str(ROOT))
-from core import reconcile, runner
+from core import handoff, reconcile, runner
 from core.threads import Threads
 
 data = pathlib.Path(tempfile.mkdtemp(prefix='dayplan-test-')); today = dt.date.today()
@@ -12,7 +12,7 @@ backlog, asked = data / 'backlog.md', []
 
 def judge(answer):
     """One pass with this answer instead of a model's. Returns (log, what is said)."""
-    runner.ask = lambda prompt, cfg, home: (asked.append(prompt), json.dumps(answer, ensure_ascii=False))[1]
+    runner.ask = lambda prompt, cfg, home: ('## 清单' in prompt and asked.append(prompt), json.dumps(answer, ensure_ascii=False))[1]
     return reconcile.run(data, '新消息')[:2]
 
 
@@ -48,9 +48,21 @@ try:
     ref = next(r for r, (_, line) in reconcile.build(data, '', Threads(data), dt.datetime.now())[1].items() if '还书' in line)
     tell = {'tell': [{'ref': ref, 'say': '今天要还书', 'mine': True, 'by': day(0)}, {'ref': 'B9', 'say': '不归他', 'mine': False}]}
     due = lambda: asked[-1].split('## 快到期')[1].split('## ')[0]
-    assert judge(tell)[1] == {'now': ['今天要还书'], 'later': []} and ref in due()
-    assert judge(tell)[1] == {'now': [], 'later': []} and ref not in due()
+    assert judge(tell)[1] == {'now': ['今天要还书'], 'later': [], 'agent': []} and ref in due()
+    assert judge(tell)[1] == {'now': [], 'later': [], 'agent': []} and ref not in due()
     try: judge({'ops': 'x'}); raise SystemExit('a broken answer went through')
     except RuntimeError: assert backlog.read_text(encoding='utf-8') == before
-    print('ok: loose leads, other names, closed and back, edited by hand, when to speak, broken answer')
+
+    # 5. an agent is handed a step only when it is one of the four kinds, needs nothing from the person and says where it comes from,
+    #    only up to the first act on the outside, and once
+    step = lambda before=(), **e: handoff.step({'kind': 'read', 'do': '打开附件核对日期', 'from': '03-05 09:00 邮箱 老周', 'needs': '', **e}, {'handed': before}, now)
+    assert step(do='打开附件核对日期，再提交申请') == step(do='打开附件核对日期并回复他') == step() == ('读', '打开附件核对日期', '03-05 09:00 邮箱 老周')
+    assert not any((step(kind='send'), step(needs='付钱'), step(needs='只有他知道'), step(**{'from': ''}), step(do='回复老周说可以'), handoff.step({'kind': 'read', 'do': 'x', 'from': 'x'}, {}, now)))
+    before = ['03-05 09:30｜读｜看附件｜03-05 邮箱 老周']
+    assert not step(before) and step(before, kind='draft') and step(before, **{'from': '03-06 10:00 邮箱 老周'})
+    # when the agent goes first, what this pass wrote on the person's list moves to the agent's, and the person is not told yet
+    said = judge({'ops': [add('N1', '看来信')], 'hand': [{'ref': 'N1', 'kind': 'read', 'do': '打开来信看说的是谁', 'from': f'{day(0)} 邮箱 物业', 'needs': '', 'first': True}],
+                  'tell': [{'ref': 'N1', 'say': '去看来信', 'mine': True, 'loss': True}]})[1]
+    assert said['now'] == [] and '打开来信看说的是谁' in said['agent'][0] and '看来信' in (data / 'agent.md').read_text(encoding='utf-8') and '看来信' not in backlog.read_text(encoding='utf-8')
+    print('ok: loose leads, other names, closed and back, edited by hand, when to speak, broken answer, what an agent is handed')
 finally: shutil.rmtree(data, ignore_errors=True)

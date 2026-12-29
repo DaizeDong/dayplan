@@ -2,8 +2,8 @@
 
     python -X utf8 exam/play.py <folder of the version> <file of scenarios> <number> <sample> <purpose>
 
-Prints one JSON object: what was said at once after each batch, what was kept for the daily look, the lists at the end,
-the log and the model's answers. It runs alone in its own process because the clock is changed for the whole process.
+Prints one JSON object: what was said at once after each batch, what was kept for the daily look, what an agent was
+handed, the lists at the end, the log and the model's answers. It runs alone in its own process because the clock is changed for the whole process.
 Only the public steps are used (to_inbox, judge, the files of the person's folder), so any version can be played.
 """
 import datetime, json, pathlib, shutil, sys, tempfile
@@ -80,7 +80,7 @@ def play(version, scenario, sample, purpose='考试', model='sonnet'):
         for name, text in {**lists_as_files(scenario['lists']), 'facts': scenario['facts'], 'rules': RULES, 'changes': '# 变更记录\n'}.items():
             (data / f'{name}.md').write_text(text.rstrip() + '\n', encoding='utf-8', newline='\n')
         cfg = {'data_dir': str(data), 'day_start': 4, 'runner': {'use': 'exam', 'model': model, 'sample': sample, 'purpose': purpose, 'answers': []}}
-        windows, told, later, log = (pathlib.Path(version) / 'sources' / 'claude_sessions.py').exists(), [], [], []
+        windows, told, later, handed, log = (pathlib.Path(version) / 'sources' / 'claude_sessions.py').exists(), [], [], [], []
         since = (clock['now'] - datetime.timedelta(hours=12)).strftime('%m-%d %H:%M')
         for batch in scenario['batches']:
             clock['now'] = moment(batch['now'])
@@ -91,10 +91,10 @@ def play(version, scenario, sample, purpose='考试', model='sonnet'):
                     if not left: raise
                     cfg['runner']['sample'] = sample + 100
             cfg['runner']['sample'] = sample
-            told.append(take(home / 'news.md')); later.append(take(home / 'later.md'))
+            told.append(take(home / 'news.md')); later.append(take(home / 'later.md')); handed.append(take(home / 'for-agent.md'))
         lists = {f.stem: f.read_text(encoding='utf-8') for f in data.glob('*.md') if f.stem not in ('facts', 'rules')}
         threads = next((f.read_text(encoding='utf-8') for f in (*data.glob('threads.*'), *home.glob('threads.*'))), '')
-        return {'told': told, 'later': later, 'lists': lists, 'log': log, 'answers': cfg['runner']['answers'], 'threads': threads}
+        return {'told': told, 'later': later, 'handed': handed, 'lists': lists, 'log': log, 'answers': cfg['runner']['answers'], 'threads': threads}
     finally: shutil.rmtree(tmp, ignore_errors=True)
 
 

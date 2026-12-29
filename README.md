@@ -26,6 +26,8 @@ What it is not:
 
 **Speaking up costs you something.** The model does not decide to interrupt you. It fills in fields: do you have to act yourself, by when, is somebody waiting, what is lost, do you know already. A rule of a few lines in `core/reconcile.py` turns them into now, with the plan of the next day, or not at all.
 
+**What an agent can do is not your task.** After a pass that changed something, a second short question asks whether an agent can take a step first: open the attachment and check the dates, read the notice that shows only a title, draft the list somebody asked for, tell another window about a change. The step goes to `for-agent.md`, not to you. Sending, paying, signing in, signing, deciding and what only you know stay yours. The model has to say whether a step needs any of these, and the code drops it if so. The code also allows four kinds of step only, and cuts a sentence at its first act on the outside.
+
 **State changes rewrite the item.** When the thing you were waiting for arrives, the waiting item becomes the next action. A list that still says "waiting for the reply" after the reply came is the failure this tool was written against.
 
 **Nothing new is lost between runs.** What a source returns is queued on disk and deleted only after it was judged. A run that dies, or a model that does not answer, costs time and no evidence.
@@ -35,8 +37,8 @@ What it is not:
 ## How It Works
 
 ```
-sources (plug-ins) -> new text, queued -> linked to your items and judged -> checked, then applied -> said now, or with the next plan
- sources/*.py          <home>/inbox/        core/reconcile.py, threads.py     core/store.py            <home>/news.md, later.md
+sources (plug-ins) -> new text, queued -> linked to your items and judged -> checked, then applied -> said now, with the next plan, or to an agent
+ sources/*.py          <home>/inbox/        core/reconcile.py, threads.py     core/store.py            <home>/news.md, later.md; core/handoff.py: for-agent.md
 ```
 
 Your folder, given by `--home` or `DAYPLAN_HOME`:
@@ -46,6 +48,7 @@ Your folder, given by `--home` or `DAYPLAN_HOME`:
 | `config.json` | Which sources, their accounts and secret references, which model, where the lists are |
 | `sources/`, `runners/`, `notifiers/` | Optional: plug-ins of your own. Found before the shared ones |
 | `news.md`, `later.md` | What you have to hear at once, and what waits for the plan of the next day. Each is handed on once |
+| `for-agent.md` | What an agent can do before you have to look: open an attachment, look something up, draft a text, tell another window. `python dayplan.py for-agent` prints it and empties it |
 | `collect.json`, `inbox/`, `problems.json` | Run state, kept by the program |
 
 The folder of the lists, `data_dir` in `config.json`. It can sit in a synced drive:
@@ -136,7 +139,7 @@ python -X utf8 exam/improve.py score HEAD 1 2
 python -X utf8 exam/improve.py try "What changed" "why"
 ```
 
-`try` lets the files on disk and the last commit sit the same questions side by side, twice, and takes the worse pass of each. It commits the files only when they are at least a tenth better and neither miss nor misrecord more.
+`try` lets the files on disk and the last commit sit the same questions side by side, twice, and takes the worse pass of each. It commits the files only when they are at least a tenth better and neither miss nor misrecord more. The steps handed to an agent are counted beside the load: handed as they should be, left undone, not an agent's to do, more than asked for.
 
 ## Limits
 
