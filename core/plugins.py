@@ -33,20 +33,20 @@ def mask(t, cap=TEXT_CAP):
     return SECRET.sub('[略]', URL.sub(r'[链接 \1]', t))[:cap]
 
 
-def chat_text(rows, dm_cap=260, room_cap=60):
+def chat_text(rows, dm_cap=260, room_cap=60, cap=TEXT_CAP):
     """Rows of chats as text: one heading per chat, lines merged while the same person keeps writing."""
     chats = collections.OrderedDict()
     for r in rows: chats.setdefault((r[0], r[1]), []).append(r)
     out = []
     for (kind, name), ms in chats.items():
-        cap = room_cap if kind == 'room' else dm_cap
-        cut = len(ms) - cap
-        out.append(f"\n## {'' if kind == 'dm' else '群 '}{name}" + (f'（只列最近 {cap} 条，前面还有 {cut} 条）' if cut > 0 else ''))
+        keep = room_cap if kind == 'room' else dm_cap
+        cut = len(ms) - keep
+        out.append(f"\n## {'' if kind == 'dm' else '群 '}{name}" + (f'（只列最近 {keep} 条，前面还有 {cut} 条）' if cut > 0 else ''))
         who = when = None
-        for _, _, ts, me, w, t in ms[-cap:]:
+        for _, _, ts, me, w, t in ms[-keep:]:
             t0, w = dt.datetime.fromtimestamp(ts), '我' if me else ('对方' if kind == 'dm' else str(w)[:12])
-            if w != who or when is None or t0 - when > dt.timedelta(minutes=30): out.append(f'{t0:%m-%d %H:%M} {w}：{mask(t)}')
-            else: out[-1] += ' / ' + mask(t)
+            if w != who or when is None or t0 - when > dt.timedelta(minutes=30): out.append(f'{t0:%m-%d %H:%M} {w}：{mask(t, cap)}')
+            else: out[-1] += ' / ' + mask(t, cap)
             who, when = w, t0
     return '\n'.join(out).strip()
 
