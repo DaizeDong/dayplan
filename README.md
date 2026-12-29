@@ -103,7 +103,7 @@ python -X utf8 tests/run_demo.py codex                             the whole loo
 
 The lists say what is open. The day plan says what you do today: a few items, each with a time, in `days/<date>.json` beside the lists. Three things show it and all three change the same files, so a tick in one appears in the others:
 
-- **The overlay** (`overlay`): one line that stays on top of the desktop with the current item and the time left. Click to see the whole day and tick. It warns thirty minutes before an item is due. Windows only.
+- **The overlay** (`overlay`): one line that stays on top of the desktop with the current item and the time left. Click to see the whole day and tick. It warns thirty minutes before an item is due. A button in the panel takes it off the desktop and puts it back. Windows only.
 - **The panel** (`panel --open`): a page served to this computer only. Six tabs: the progress of your agent sessions, today, every list, the agent sessions, money, and what changed. You can tick, add, move a time, pull a backlog line into today, answer what an agent asks with one click, and leave a request for any agent session. [docs/PANEL.md](docs/PANEL.md) has the details and the contract agents use to report to the board.
 - **The chat hook** (`hook`): every Claude Code session you type in is told today's plan, asks for one when there is none, and records what you say with the `day` commands. [docs/CLAUDE_CODE.md](docs/CLAUDE_CODE.md) has the setup.
 

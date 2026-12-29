@@ -11,6 +11,7 @@ import hashlib, argparse, datetime as dt, http.client, http.server, json, os, pa
 
 from core.day import STATES, WEEK, Days, save_text
 from money import ledger
+from overlay import switch
 from panel import board, progress
 
 HERE = pathlib.Path(__file__).resolve().parent
@@ -105,6 +106,7 @@ class Panel:
                 'sources': [{'id': s['id'], 'title': s.get('title') or s['id'], 'use': s['use'], 'last': when(marks.get(s['id'])),
                              'problem': problems.get(s['id'], '').split('：', 1)[-1]} for s in self.cfg.get('sources', []) if s.get('enabled', True)],
                 'board': self.board(), 'progress': self.progress(), 'money': self.money(now), 'version': self.version,
+                'overlay': switch.is_open(self.home) if switch.WIN else None,
                 'page': hashlib.sha1((HERE / 'web' / 'index.html').read_bytes()).hexdigest()[:8]}
 
     # changes, one method per address
@@ -138,6 +140,8 @@ class Panel:
         """One click on an ask, or on what an agent decided: yes or no, with a sentence when the person wrote one."""
         if b.get('say') not in ('yes', 'no'): raise ValueError('不认识这个操作')
         progress.answer(self.home, str(b.get('id') or ''), b['say'] == 'yes', b.get('text'))
+
+    def do_overlay(self, b): switch.turn(self.home, bool(b.get('on')))
 
     def do_news(self, b):
         """The person has seen the news. With `text` (what the page showed) only that part goes: more may have come since."""
@@ -191,7 +195,8 @@ class Handler(http.server.BaseHTTPRequestHandler):
         if not self.known_host() or self.headers.get('X-Dayplan') != '1' or kind != 'application/json':
             return self.reply(403, {'error': '只接受面板自己的请求'})
         p = self.server.panel
-        act = {'/api/day': p.do_day, '/api/backlog': p.do_backlog, '/api/say': p.do_say, '/api/ask': p.do_ask, '/api/news': p.do_news}.get(self.path)
+        act = {'/api/day': p.do_day, '/api/backlog': p.do_backlog, '/api/say': p.do_say, '/api/ask': p.do_ask, '/api/news': p.do_news,
+               '/api/overlay': p.do_overlay}.get(self.path)
         if not act: return self.reply(404, {'error': '没有这个地址'})
         try: body = json.loads(raw)
         except (ValueError, RecursionError): body = None

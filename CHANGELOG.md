@@ -2,6 +2,10 @@
 
 ## [Unreleased]
 
+### Added
+
+- The panel has a button, 桌面显示, that takes the strip off the desktop and puts it back. Before, a click on 退出 in the menu of the strip was final until the next login. The menu entry now says where to find the button.
+
 ### Fixed
 
 - A message from another session, or a timer listed under `not_typed` in `config.json`, no longer counts as the person speaking, so it does not use up their news.

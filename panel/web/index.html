@@ -108,7 +108,7 @@ button[aria-pressed=true] { color: var(--text); border-color: var(--go); }
 </head>
 <body>
 <header><div class="wrap">
-  <div class="top"><span id="date">日程面板</span><span id="clock"></span><div id="next"></div></div>
+  <div class="top"><span id="date">日程面板</span><span id="clock"></span><div id="next"></div><button type="button" id="strip" hidden></button></div>
   <nav id="tabs" aria-label="页面"></nav>
 </div></header>
 <div class="wrap">
@@ -467,6 +467,9 @@ function header() {
   }
   $('date').textContent = `${+d.day.slice(5, 7)} 月 ${+d.day.slice(8)} 日 ${d.weekday}`;
   $('next').replaceChildren(...(first ? [h('span', null, first.title), left(first)].filter(Boolean) : [h('span', {class: 'dim'}, idle(d))]));
+  const strip = $('strip');
+  strip.hidden = S.overlay == null; strip.disabled = false; strip.setAttribute('aria-pressed', String(!!S.overlay));
+  strip.textContent = S.overlay ? '桌面显示：开' : '桌面显示：关';
   $('tabs').replaceChildren(...TABS.map(([id, name]) => {
     const fresh = HOLDS[id]().some(x => !(seen[id] || []).includes(x));
     return h('a', {href: '#' + id, 'data-key': 'tab:' + id, class: fresh ? 'new' : null, 'aria-current': id === here ? 'page' : null, 'aria-label': fresh ? name + '，有新的' : null}, name);
@@ -496,6 +499,10 @@ for (const e of ['pointerup', 'pointercancel', 'blur']) addEventListener(e, () =
 addEventListener('hashchange', () => { draw(); scrollTo(0, 0); });
 document.addEventListener('visibilitychange', () => { if (!document.hidden) { refresh(); if (S) header(); pulse(); } });
 $('fail').querySelector('button').onclick = () => bar('fail', '');
+$('strip').onclick = async e => {
+  const on = !S.overlay; e.target.disabled = true; e.target.textContent = on ? '正在打开' : '正在收起';
+  await act('/api/overlay', {on}); header();
+};
 setInterval(refresh, 5000); setInterval(pulse, 1000);
 refresh();
 </script>

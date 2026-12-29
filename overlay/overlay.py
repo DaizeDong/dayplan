@@ -5,17 +5,18 @@
 
 Click the text to expand or collapse, drag to move, right click for the menu. A box ticks its item. It shows the
 same day file as the command line, the chat hook and the panel, so a change made anywhere appears within seconds.
+The panel has a button that takes the strip off the desktop and puts it back.
 Written for Windows. Elsewhere it opens on a solid background and is not tested.
 """
-import ctypes, datetime as dt, hashlib, os, pathlib, subprocess, sys
+import ctypes, datetime as dt
 import tkinter as tk
 import tkinter.font as tkfont
 
 from core.day import Days
+from overlay import switch
+from overlay.switch import WIN
 from panel import progress
 
-REPO = pathlib.Path(__file__).resolve().parents[1]
-WIN = os.name == 'nt'
 FAMILY = 'Microsoft YaHei UI'
 WARN_MIN = 30             # the first reminder comes this long before an item is due
 POLL_MS = 2000
@@ -52,20 +53,6 @@ def monitor(x, y):
     return (i.all.left, i.all.top, i.all.right, i.all.bottom) if ok else None
 
 
-def only_one(home):
-    """Claim the one overlay of this folder. Returns something to hold on to, or None when one is already open."""
-    if WIN:
-        k = ctypes.WinDLL('kernel32', use_last_error=True)
-        name = 'dayplan-overlay-' + hashlib.sha1(str(home.resolve()).lower().encode()).hexdigest()[:12]
-        ctypes.set_last_error(0)
-        handle = k.CreateMutexW(None, False, name)
-        return None if ctypes.get_last_error() == 183 else handle      # 183: it exists already
-    import fcntl
-    f = open(home / 'overlay.lock', 'w')
-    try: fcntl.flock(f, fcntl.LOCK_EX | fcntl.LOCK_NB); return f
-    except OSError: return None
-
-
 class App:
     def __init__(self, home, cfg):
         self.home, self.days = home, Days.of(cfg)
@@ -83,7 +70,8 @@ class App:
         self.unread = self.failed = ''      # the plan cannot be read; something the person clicked did not work
         self.menu = tk.Menu(r, tearoff=0)
         self.menu.add_command(label='打开面板', command=self.open_panel)
-        self.menu.add_command(label='退出', command=r.destroy)
+        self.menu.add_separator()
+        self.menu.add_command(label='从桌面收起（面板右上角能再打开）', command=r.destroy)
         self.body = tk.Frame(r, bg=KEY); self.body.pack()
         try: self.x, self.y = map(int, self.pos_file.read_text().split(','))
         except (OSError, ValueError): self.x, self.y = r.winfo_screenwidth() - 460, 60
@@ -120,6 +108,7 @@ class App:
         self.seen = now
 
     def loop(self):
+        if switch.off(self.home).exists(): self.root.destroy(); return      # turned off in the panel
         try: self.refresh(); self.remind()
         finally: self.root.after(POLL_MS, self.loop)
 
@@ -166,17 +155,7 @@ class App:
 
     def open_panel(self):
         """The panel command starts the server when none runs, and opens the page."""
-        exe = pathlib.Path(sys.executable)
-        if exe.name.lower() == 'pythonw.exe': exe = exe.with_name('python.exe')
-        cmd = [str(exe), '-X', 'utf8', str(REPO / 'dayplan.py'), '--home', str(self.home), 'panel', '--open']
-        log, p = self.home / 'panel.log', None
-        try:
-            with open(log, 'wb') as f:
-                # hidden console, own group; first try to leave the caller's job, so the panel outlives the overlay
-                for more in ({'creationflags': 0x09000200}, {'creationflags': 0x08000200}) if WIN else ({'start_new_session': True},):
-                    try: p = subprocess.Popen(cmd, stdin=subprocess.DEVNULL, stdout=f, stderr=f, **more); break
-                    except OSError: continue
-        except OSError: pass
+        log = self.home / 'panel.log'; p = switch.spawn(self.home, ['panel', '--open'], log)
         if p is None: self.fail('面板没打开'); return
         self.failed = ''; self.draw()
         self.root.after(4000, self.check_panel, p, log)
@@ -254,6 +233,7 @@ class App:
 def main(argv, home, cfg):
     if '--check' in argv:
         app = App(home, cfg); app.root.update(); app.root.destroy(); print('ok'); return
-    one = only_one(home)      # held until the program ends
+    switch.off(home).unlink(missing_ok=True)      # starting it is asking for it
+    one = switch.claim(home)      # held until the program ends
     if one is None: print('悬浮窗已经开着了'); return
     App(home, cfg).run()

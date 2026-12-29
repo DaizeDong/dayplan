@@ -29,6 +29,8 @@ A line picked for today stays linked to its backlog line. Ticking one ticks the 
 
 `python -X utf8 dayplan.py --home "<your folder>" overlay` puts a small strip on top of the desktop (Windows only). It shows the current item and its time. Its 面板 button starts the panel when needed and opens the page. Both read and write the same day file, so they always agree.
 
+The button 桌面显示 at the top right of the page takes the strip off the desktop and puts it back. The right click menu of the strip can only take it off. Keep a shortcut to `panel --open` somewhere, so there is a way back when both are closed.
+
 ## Who Can Reach It
 
 The panel shows private lists and has no login. These rules replace one:
