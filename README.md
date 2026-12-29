@@ -2,7 +2,7 @@
 
 **English** | [简体中文](README_CN.md)
 
-Keep one person's to-do list true. Every half hour dayplan reads the places where that person's plans show up (chats, mail, task apps, the phone), lets a language model judge what is new against that person's own rules, and changes the list.
+Keep one person's to-do list true. Every half hour dayplan reads the places where that person's plans show up (chats, mail, task apps, the phone), lets a language model connect what is new to what is already open, changes the list by that person's own rules, and only then decides whether to say anything.
 
 ## What It Is
 
@@ -22,6 +22,10 @@ What it is not:
 
 **The model proposes, a checker disposes.** `core/store.py` refuses a close without evidence, an addition that cannot say why it is yours, and anything already ruled out. At most three items are added per pass. The alternative, letting the model edit the files, makes one bad answer cost a whole list.
 
+**Connecting is the program's work, not yours.** News is scattered: the same thing under another name, "make it Friday" without saying what, half of an arrangement in one app and half in another. So every item keeps its story (`core/threads.py`): what was said, by whom, on which day, what else people call it, and what you were already told. Each message is linked to the items it touches before a list is changed. The alternative, one line per item and evidence thrown away after judging, makes you explain every connection again.
+
+**Speaking up costs you something.** The model does not decide to interrupt you. It fills in fields: do you have to act yourself, by when, is somebody waiting, what is lost, do you know already. A rule of a few lines in `core/reconcile.py` turns them into now, with the plan of the next day, or not at all.
+
 **State changes rewrite the item.** When the thing you were waiting for arrives, the waiting item becomes the next action. A list that still says "waiting for the reply" after the reply came is the failure this tool was written against.
 
 **Nothing new is lost between runs.** What a source returns is queued on disk and deleted only after it was judged. A run that dies, or a model that does not answer, costs time and no evidence.
@@ -31,8 +35,8 @@ What it is not:
 ## How It Works
 
 ```
-sources (plug-ins) -> new text, queued -> model judges by your rules -> checked, then applied -> a line for your chat session
- sources/*.py          <home>/inbox/        core/reconcile.py              core/store.py            <home>/news.md
+sources (plug-ins) -> new text, queued -> linked to your items and judged -> checked, then applied -> said now, or with the next plan
+ sources/*.py          <home>/inbox/        core/reconcile.py, threads.py     core/store.py            <home>/news.md, later.md
 ```
 
 Your folder, given by `--home` or `DAYPLAN_HOME`:
@@ -41,7 +45,8 @@ Your folder, given by `--home` or `DAYPLAN_HOME`:
 |---|---|
 | `config.json` | Which sources, their accounts and secret references, which model, where the lists are |
 | `sources/`, `runners/`, `notifiers/` | Optional: plug-ins of your own. Found before the shared ones |
-| `collect.json`, `inbox/`, `news.md`, `problems.json` | Run state, kept by the program |
+| `news.md`, `later.md` | What you have to hear at once, and what waits for the plan of the next day. Each is handed on once |
+| `collect.json`, `inbox/`, `problems.json` | Run state, kept by the program |
 
 The folder of the lists, `data_dir` in `config.json`. It can sit in a synced drive:
 
@@ -54,6 +59,7 @@ The folder of the lists, `data_dir` in `config.json`. It can sit in a synced dri
 | `hold.md` | Leads that cannot be proven yet |
 | `ruled-out.md` | Not yours, or no longer live. Written here, it is not added again |
 | `changes.md` | Every change: what, why, which evidence |
+| `threads.json` | The story of every item, kept by the program |
 | `rules.md` | Your rules. Start from `profiles/example/rules.md` |
 | `facts.md` | Stable facts: your roles, which projects are yours, who is who |
 
@@ -103,9 +109,9 @@ The lists say what is open. The day plan says what you do today: a few items, ea
 
 When to run `sync`:
 
-- **Claude Code:** the `hook` command, registered as a `UserPromptSubmit` hook, starts it in the background when the last run is older than thirty minutes, and hands `news.md` to the session. [docs/CLAUDE_CODE.md](docs/CLAUDE_CODE.md) has the setup.
+- **Claude Code:** the `hook` command, registered as a `UserPromptSubmit` hook, starts it in the background when the last run is older than thirty minutes, and hands on what you have to hear. [docs/CLAUDE_CODE.md](docs/CLAUDE_CODE.md) has the setup.
 - **Codex:** schedule `beat` every thirty minutes. Codex has no hook that runs on every prompt. Your personal `AGENTS.md` tells an open session to read `news` first and tell you what changed. [docs/CODEX.md](docs/CODEX.md) has the schedule commands and exact session instructions.
-- **Neither, or both:** a scheduled job that runs `beat` every thirty minutes. It syncs and then tells you what changed through the notifiers in `"notify"`: a notification on this screen, a push to your phone, or any program. Without a notifier the news waits for the next chat session.
+- **Neither, or both:** a scheduled job that runs `beat` every thirty minutes. It syncs and then tells you what cannot wait through the notifiers in `"notify"`: a notification on this screen, a push to your phone, or any program. Without a notifier the news waits for the next chat session.
 
 Which model: `"runner"` in `config.json`, one entry or a list tried in order.
 
@@ -115,11 +121,22 @@ Which model: `"runner"` in `config.json`, one entry or a list tried in order.
 "runner": {"use": "command", "argv": ["my-llm", "--json"]}
 ```
 
-Shipped sources: `gmail`, `telegram`, `mstodo`, `reminders_github`, `github_notifications`, `android_phone` (texts and calls), `android_calendar` (the phone's own calendar, repeating events expanded), `money` (books the money ledger once a day, reads the pulled sources, and reports payments that fall due), `android_screen` (when the phone was put down and picked up, a guess at sleep), `openreview`, `health_connect`, `folder`, and `command` for any program.
+Shipped sources: `claude_sessions` (what you type in Claude Code windows, and what each window concluded), `gmail`, `telegram`, `mstodo`, `reminders_github`, `github_notifications`, `android_phone` (texts and calls), `android_calendar` (the phone's own calendar, repeating events expanded), `money` (books the money ledger once a day, reads the pulled sources, and reports payments that fall due), `android_screen` (when the phone was put down and picked up, a guess at sleep), `openreview`, `health_connect`, `folder`, and `command` for any program.
 
 ## Private Readers
 
 Keep your readers, outside tools and secrets in your own folder. A Python source goes in `<your folder>/sources/`. A PowerShell reader can stay anywhere and use `"use": "command"` with an `argv` list. [PLUGINS.md, Source Contract: Any Program](PLUGINS.md#source-contract-any-program) defines the exchange and has a complete calendar setup.
+
+## Is A Change Better
+
+`exam/` holds made up timelines with an answer a program can check: what the lists must say at the end, which moment needs a word at once and which must stay quiet. The score is the load a version puts on the person, lower is better. [exam/goal.md](exam/goal.md) has the weights and the rule for keeping a change.
+
+```
+python -X utf8 exam/improve.py score HEAD 1 2
+python -X utf8 exam/improve.py try "What changed" "why"
+```
+
+`try` lets the files on disk and the last commit sit the same questions side by side, twice, and takes the worse pass of each. It commits the files only when they are at least a tenth better and neither miss nor misrecord more.
 
 ## Limits
 

@@ -40,6 +40,13 @@
    "skip": "(?i)^promo:"
   },
   {
+   "id": "windows",
+   "use": "claude_sessions",
+   "skip": [
+    "(?i)private"
+   ]
+  },
+  {
    "id": "mstodo",
    "use": "mstodo",
    "title": "Microsoft To Do",

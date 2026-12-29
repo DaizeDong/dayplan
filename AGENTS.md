@@ -24,12 +24,15 @@ Run these checks before finishing:
 python -X utf8 tools/make_fixtures.py --check
 python -X utf8 tests/test_plugins.py
 python -X utf8 tests/test_store.py
+python -X utf8 tests/test_judgment.py
 python -X utf8 tests/test_hook.py
 python -X utf8 tests/test_panel.py
 python -X utf8 tests/test_money.py
 ```
 
 Report what changed and the check results.
+
+A change to the prompt, to what the model is shown or to the reminder rule is a change of judgment. Tests cannot tell whether it is better. Play it with `python -X utf8 exam/improve.py try "What changed" "why"`, which asks a model a few hundred times. Never put anything from the exam's questions into the prompt, and never change `exam/goal.md`.
 
 ## Boundaries
 

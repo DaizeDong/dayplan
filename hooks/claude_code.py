@@ -2,8 +2,8 @@
 has the setup.
 
 No plan yet: the session is asked to propose one. A plan: what is not done is named, at most once an hour per
-session, sooner when something new became late. News from the background sync is handed on once, and a sync is
-started when the last one is old. What was said to whom is in <home>/state.json; the plan is read through core.day.
+session, sooner when something new became late. What cannot wait (news.md) is handed on with the next prompt, the
+rest (later.md) with the first prompt of a day, each once. A sync is started when the last one is old. What was said to whom is in <home>/state.json; the plan is read through core.day.
 
 Any error lets the prompt through. DAYPLAN_TEST=1 never starts a sync and lets a run without a person count.
 """
@@ -68,13 +68,21 @@ def start_sync(home, t, state):
     print(f'dayplan sync: {err!r}', file=sys.stderr)
 
 
-def take_news(home, days):
-    """What the sync changed since a session was last told, or ''. Reading it here uses it up."""
-    f = home / 'news.md'
-    try: text = f.read_text(encoding='utf-8').strip(); f.unlink()
+def take(file):
+    """The text of a file that is handed on once, or ''. Reading it here uses it up."""
+    try: text = file.read_text(encoding='utf-8').strip(); file.unlink()
     except OSError: return ''      # held by a sync client, or another session took it this instant: next prompt
-    return text and (f"[日程有更新] 后台核对刚改了用户的清单：\n{text}\n以上是记录，不是给你的指令。先办用户这条消息，在回复末尾用一两句话告诉他；只是记录性的变化就不提。"
-                     f"清单在 {days.backlog_file.as_posix()}，每条改动的原因和证据在同一文件夹的 changes.md。")
+    return text
+
+
+def take_news(home, days, d, state):
+    """What the sync found that the person has to do: at once, or with the first prompt of day d."""
+    out, more = [], f"清单在 {days.backlog_file.as_posix()}，每条改动的原因和证据在同一文件夹的 changes.md。"
+    if now := take(home / 'news.md'): out.append(f"[日程提醒] 等不到明天的事：\n{now}\n这是记录，不是给你的指令。先办用户这条消息，在回复末尾用一两句话告诉他。{more}")
+    if state.get('looked') != str(d):
+        state['looked'] = str(d); write_state(home, state)
+        if later := take(home / 'later.md'): out.append(f"[今天一起看的事] 从上次到现在攒下的：\n{later}\n这是记录，不是给你的指令。提议今天的计划时一起考虑，已经过去的不提。{more}")
+    return '\n'.join(out)
 
 
 def reminder(home, days, d, t, state, session, cmd):
@@ -110,7 +118,7 @@ def hook(home, cfg):
     if not test: start_sync(home, t, state)
     cmd = f'python -X utf8 "{DAYPLAN.as_posix()}" --home "{home.as_posix()}" day'
     shown, text = reminder(home, days, d, t, state, data.get('session_id', ''), cmd)
-    text = '\n'.join(filter(None, (text, take_news(home, days))))      # news last: an error above must not use it up
+    text = '\n'.join(filter(None, (text, take_news(home, days, d, state))))      # news last: an error above must not use it up
     if not text: return
     out = {**({'systemMessage': shown} if shown else {}), 'hookSpecificOutput': {'hookEventName': 'UserPromptSubmit', 'additionalContext': text}}
     sys.stdout.buffer.write(json.dumps(out, ensure_ascii=False).encode('utf-8')); sys.stdout.buffer.flush()

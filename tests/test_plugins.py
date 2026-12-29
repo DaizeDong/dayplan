@@ -45,5 +45,14 @@ try:
     assert (home / 'told.txt').read_text(encoding='utf-8') == 'rent: sign the lease'
     try: note.send('x', {'argv': [sys.executable, '-c', 'import sys; sys.exit(3)']}, ctx); raise AssertionError('no error')
     except RuntimeError as e: assert '3' in str(e)
-    print('ok: source in own folder, program as source, refusal, runner chain, notifier')
+
+    # 5. of a Claude Code window only what a person typed is read: no other session's message, no secret, no private line, no skipped window
+    human, stamp = {'kind': 'human'}, '2030-01-02T03:04:05Z'
+    row = lambda text, origin: json.dumps({'type': 'user', 'entrypoint': 'cli', 'timestamp': stamp, 'origin': origin, 'customTitle': 'garden', 'message': {'content': text}}, ensure_ascii=False)
+    lines = [row('move the fence to Friday <note>hidden</note>', human), row('from an agent', {'kind': 'peer'}), row('password: hunter2hunter2', human), row('明天去医院', human)]
+    (home / 'windows' / 'a').mkdir(parents=True); (home / 'windows' / 'a' / 'one.jsonl').write_text('\n'.join(lines), encoding='utf-8')
+    windows = plugins.load('claude_sessions'); read = lambda **cfg: windows.collect(0, {'path': str(home / 'windows'), **cfg}, ctx)
+    assert '我：move the fence to Friday' in read() and not any(x in read() for x in ('hidden', 'agent', 'hunter2', '医院')), read()
+    assert read(skip='gard') == read(skip=['one']) == ''
+    print('ok: source in own folder, program as source, refusal, runner chain, notifier, typed lines only')
 finally: shutil.rmtree(home, ignore_errors=True)

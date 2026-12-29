@@ -101,13 +101,14 @@ def judge(home, cfg, dry=False):
     files = sorted((home / 'inbox').glob('*.md')) if (home / 'inbox').exists() else []
     if not files and state.get('daily') == today: return []
     for f in (files or [None])[:8]:      # the rest waits for the next run
-        done, news, ops = reconcile.run(cfg['data_dir'], f.read_text(encoding='utf-8') if f else '', cfg.get('runner'), dry, home)
-        if dry: print(json.dumps(ops, ensure_ascii=False, indent=1)); continue
+        done, said, ops = reconcile.run(cfg['data_dir'], f.read_text(encoding='utf-8') if f else '', cfg.get('runner'), dry, home)
+        if dry: print(json.dumps({**said, 'ops': ops}, ensure_ascii=False, indent=1)); continue
         if f: f.unlink(missing_ok=True)
         else: state['daily'] = today
         state['last'] = dt.datetime.now().isoformat(timespec='seconds'); write(home / 'sync.json', state)
-        if news and any('[没执行]' not in l for l in done):
-            with open(home / 'news.md', 'a', encoding='utf-8') as n: n.write(f'- {dt.datetime.now():%m-%d %H:%M} {news}\n')
+        for file, lines in (('news.md', said['now']), ('later.md', said['later'])):      # at once, or with the plan of the next day
+            if lines:
+                with open(home / file, 'a', encoding='utf-8') as n: n.writelines(f'- {dt.datetime.now():%m-%d %H:%M} {line}\n' for line in lines)
         log += done
     return log
 
@@ -213,8 +214,8 @@ def main():
         from money import cli as money_cli
         money_cli.main(o.rest, home, cfg)
     elif o.c == 'news':
-        f = home / 'news.md'
-        if f.exists(): print(f.read_text(encoding='utf-8').strip()); f.unlink()
+        for f in (home / 'news.md', home / 'later.md'):
+            if f.exists(): print(f.read_text(encoding='utf-8').strip()); f.unlink()
 
 
 if __name__ == '__main__':

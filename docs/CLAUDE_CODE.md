@@ -39,7 +39,8 @@ Check the paths again after moving either folder. The hook lets the prompt throu
 - **No plan for today.** It asks the session to propose one or two things, each with a time and a "done when", and to ask you whether that is fine. The session records them after you agree. It is told to read `backlog.md` first. Lines in an optional `fixed.md`, in the folder of the lists, are recurring things it may propose. It asks on every prompt until there is a plan, a rest day or a `later`.
 - **A plan with open items.** It names what is not done and what is late. Each session hears this at most once an hour, or sooner when another item became late. An item you started is quiet for eight hours.
 - **An old sync.** When `collect.json` is missing or older than 30 minutes, it starts `sync` in the background. One session starts it, and the others leave it alone for ten minutes. Output goes to `sync.log` in your folder.
-- **News.** When `news.md` exists, its text goes to the session and the file is deleted. News from a sync that this prompt started arrives with a later prompt.
+- **News.** When `news.md` exists, its text goes to the session and the file is deleted. It holds only what you have to do and cannot wait. News from a sync that this prompt started arrives with a later prompt.
+- **The rest.** `later.md` collects what can wait. The first prompt of a day hands it to the session, to be weighed with the plan of that day.
 
 It stays silent on turns you did not type: subagents, task notifications, messages from other sessions, autonomous wakeups, and runs through the SDK.
 

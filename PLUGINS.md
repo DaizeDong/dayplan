@@ -172,11 +172,11 @@ One file with `TITLE`, `NEEDS` and one of two functions.
 
 What a runner must not do: give the model tools. The model reads other people's chats and mail. Its only way to act is the JSON it returns, which `core/store.py` checks one operation at a time.
 
-Shipped runners: `claude` (Claude Code), `codex` (Codex CLI), `llmcall`, `command` (any program). `examples/runners/canned.py` shows `ask`.
+Shipped runners: `claude` (Claude Code), `codex` (Codex CLI), `llmcall` (its text mode: no tools, no saved session; `chain` names the lines to try, `model` and `effort` are kept on every line), `command` (any program). `examples/runners/canned.py` shows `ask`.
 
 ## Notifier Contract
 
-A notifier carries the news to the person when no chat session is open. `python dayplan.py beat` runs a `sync` and then gives the text of `news.md` to every entry of `"notify"`:
+A notifier carries what cannot wait to the person when no chat session is open. `python dayplan.py beat` runs a `sync` and then gives the text of `news.md` to every entry of `"notify"`:
 
 ```json
 "notify": [{"use": "toast"}, {"use": "ntfy", "url": "https://ntfy.example.com/a-long-random-topic"}]

@@ -1,10 +1,12 @@
 """Decide what the new evidence changes in the lists. The model reads the person's rules, the stable facts, the
 lists with what is known about each item, and what is new. It first says which items each message is about, then
-answers with operations; core/store.py checks and carries them out, core/threads.py remembers the rest."""
-import datetime as dt, pathlib
+answers with operations; core/store.py checks and carries them out, core/threads.py remembers the rest. For what the
+person may have to hear it only fills in fields: worth() below decides whether to say it now, later or not at all."""
+import datetime as dt, pathlib, re
 
 from . import runner, store
-from .threads import Threads
+from .day import Days
+from .threads import TOLD, Threads, day_of
 
 WEEK = '一二三四五六日'
 PROMPT = '''你在替一个人维护他的日程清单。消息散在各个应用里：换了叫法，没说主语，只说了一半，甲事变了没提乙事。把这些联系找出来是你的活，不要留给他再解释一遍。
@@ -34,6 +36,16 @@ PROMPT = '''你在替一个人维护他的日程清单。消息散在各个应�
 8. 标题写下一步要做的动作，带日期的把日期放最前面（MM-DD），有几点就写几点。说明不超过 80 个字，只写现在的样子：改掉的旧日期、旧地点、为什么改都不写进去。连得上但没有十足把握的，照最可信的改，说明里写「可能」。
 9. 私事的标题就写「私事」，说明只写「有安排」，不写是什么事、跟谁、带什么；日期和钟点照写。
 
+另外填一项：说（tell）。只替这几种填，别的不写：这次的新情况要他本人动手或拍板；有人在等他回话；「快到期」里列出的每一条。要不要打扰他由程序按字段定，你只管如实填：
+- say：一句话，要他做什么、最晚什么时候、不做会怎样。说人话，用清单上的叫法，不提编号。
+- mine：真的要他本人动手或拍板才是 true。别人办的、自动会发生的、只是通知一声的，都是 false。
+- by：最晚什么时候动手才来得及，写 MM-DD HH:MM；只知道哪天就写 MM-DD；没有期限就留空。
+- waiting：有人正等着他今天的回话才能往下走，才是 true。
+- loss：出了岔子，今天不处理就有实际损失（钱、名额、别人白跑一趟），才是 true。
+- knows：他已经知道就是 true：他自己说的、自己办的、看到消息以后已经在那段对话里回过的、同一个情况「已提醒」过的、排进「这几天的计划」的、到点去就行而且没有变化的安排。有期限、错过了补不回来、又一直没有办过的迹象的，光是清单上有、好几天前提到过，不算知道，写 false。
+- private：身体、感情、家里的难处，是 true。
+- ask：只有查遍来历、线索和新内容都连不准，而且记错了后果很大，才写一个「是不是」的问题，并附上你的建议；平时留空，照最可信的记。
+
 只输出 JSON，不要解释：
 {"read": [{"fact": "MM-DD 应用 谁：一句话事实", "refs": ["B3"], "names": ["别的叫法"]}],
  "ops": [
@@ -43,7 +55,7 @@ PROMPT = '''你在替一个人维护他的日程清单。消息散在各个应�
   {"op": "drop",   "ref": "S2", "why": "不归本人或已失效的原因"},
   {"op": "add",    "ref": "N1", "to": "backlog:1", "text": "日期 标题：说明", "mine": "为什么归本人", "live": "为什么现在还有效", "why": "...", "evidence": "..."}
  ],
- "news": "要让本人知道的变化，一两句话，说人话；没有就留空"}
+ "tell": [{"ref": "B3", "say": "", "mine": true, "by": "MM-DD HH:MM", "waiting": false, "loss": false, "knows": false, "private": false, "ask": ""}]}
 ref 用清单里每条前面的编号。to 可以是 backlog:栏号（清单里标着 [栏 backlog:N]）、agent、agenda、someday、hold。
 '''
 DAILY = '（没有新内容。这是每天一次的复核：按今天的日期看每一条是否过期、是否该从「在等别人」变成要做的事。）'
@@ -63,7 +75,60 @@ def build(root, evidence, threads, now):
     return '\n\n'.join([PROMPT, f'## 现在\n{now:%Y-%m-%d} 周{WEEK[now.weekday()]} {now:%H:%M}', '## 规则\n' + part('rules.md'),
                         '## 事实\n' + part('facts.md'), '## 固定安排\n' + part('fixed.md'), '## 清单' + lists,
                         '## 近期已结\n' + ('\n'.join(closed) or '（没有）'), '## 散的线索\n' + ('\n'.join(loose) or '（没有）'),
+                        '## 这几天的计划\n' + ('\n'.join(planned(root, now)) or '（没有）'),
+                        '## 快到期（今天或明天到，还没提醒过）\n' + ('、'.join(due_soon(root, refs, known, now)) or '（没有）'),
                         '## 新内容\n' + (evidence.strip() or DAILY)]), refs, known
+
+
+def planned(root, now):
+    """What the person has already put into the plans of the next days."""
+    days = Days(root)
+    return [f"{d:%m-%d} {i['text']}" for d in (now.date() + dt.timedelta(days=k) for k in range(-1, 4)) for i in days.open_items(days.load(d))]
+
+
+def due_soon(root, refs, known, now):
+    """The references of what the person has to do by tomorrow and was not told about yet."""
+    out, waiting = [], {text for section, _, _, text in Days(root).backlog() if '等别人' in section}
+    for ref, (name, line) in refs.items():
+        text = store.ITEM.match(line)[3] if name == 'backlog' else ''
+        if not text or text in waiting or (known[ref] or {}).get('told'): continue
+        day = day_of(text.removeprefix('约 '), now.date())
+        if day and day <= now.date() + dt.timedelta(days=1): out.append(ref)
+    return out
+
+
+def when(by, now):
+    """'03-08 18:00' or '03-08' as a moment, the end of the day when no time is given. None for anything else."""
+    by = str(by or '').strip(); day = day_of(by, now.date())
+    if not day: return None
+    clock = re.match(r'\d\d-\d\d (\d{1,2}):(\d\d)', by)
+    return dt.datetime.combine(day, dt.time(int(clock[1]), int(clock[2])) if clock and int(clock[1]) < 24 else dt.time(23, 59))
+
+
+def worth(entry, thread, now, changed=False):
+    """When to say it: 'now', 'later' (with the plan of the next day) or '' (not at all). The model only fills in the
+    fields; this rule is the whole decision. changed: the item itself was rewritten in this pass."""
+    yes = lambda name: entry.get(name) is True
+    if not yes('mine') or yes('knows') or yes('private'): return ''
+    by = str(entry.get('by') or '').strip(); moment = when(by, now)
+    level = 'now' if yes('waiting') or yes('loss') or (moment and moment - now <= dt.timedelta(hours=24)) else 'later'
+    before = lambda kind: any(x.endswith(f'｜{by}') for x in (thread or {}).get(kind) or [])      # the same thing with the same time
+    return '' if not changed and (before('told') or (level == 'later' and before('later'))) else level
+
+
+def speak(threads, tell, known, changed=()):
+    """What the person is told: {'now': [...], 'later': [...]}, each remembered with its item. At most one question,
+    and only when a wrong record would cost something; else the most likely reading was recorded as 可能."""
+    said, asked = {'now': [], 'later': []}, False
+    for entry in tell:
+        t = known.get(entry.get('ref')); t = t if isinstance(t, dict) else None
+        level, text = worth(entry, t, threads.now, entry.get('ref') in changed), str(entry.get('say') or '').strip()
+        if entry.get('ask') and entry.get('loss') is True and not asked: text, asked = str(entry['ask']).strip(), True
+        if not level or not text: continue
+        said[level].append(text); line = f"{text}｜{str(entry.get('by') or '').strip()}"
+        if t is not None and level == 'now': threads.tell(t, line)
+        elif t is not None: t['later'] = (t.get('later', []) + [line])[-TOLD:]
+    return said
 
 
 def remember(threads, read, known, after):
@@ -86,13 +151,16 @@ def remember(threads, read, known, after):
 
 
 def run(root, evidence, cfg=None, dry=False, home=None):
-    """One pass. Returns (lines for changes.md, news for the person, the operations as the model gave them)."""
+    """One pass. Returns (lines for changes.md, what to say now and later, the operations as the model gave them)."""
     now = dt.datetime.now(); threads = Threads(root, now)
     prompt, refs, known = build(root, evidence, threads, now)
     answer = runner.as_json(runner.ask(prompt, cfg, home))
     ops, read, after = answer.get('ops') or [], answer.get('read') or [], {}
     if not isinstance(ops, list) or not isinstance(read, list): raise RuntimeError('模型的回答不是约定的格式')
-    if dry: return [], str(answer.get('news') or '').strip(), ops
+    if not isinstance(tell := answer.get('tell') or [], list): raise RuntimeError('模型的回答不是约定的格式')
+    tell = [x for x in tell if isinstance(x, dict)]
+    if dry: return [], speak(threads, tell, known), ops
     log = store.apply(root, ops, refs, after=after)
-    remember(threads, [r for r in read if isinstance(r, dict)], known, after); threads.save()
-    return log, str(answer.get('news') or '').strip(), ops
+    remember(threads, [r for r in read if isinstance(r, dict)], known, after)
+    said = speak(threads, tell, known, after); threads.save()
+    return log, said, ops

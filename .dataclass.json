@@ -1,6 +1,6 @@
 {
   "_comment": [
-    "TOOL: the program, its shipped plug-ins, the rule template, example plug-ins, documentation and tests.",
+    "TOOL: the program, its shipped plug-ins, the rule template, example plug-ins, documentation, tests and the exam (its timelines are made up by a model from made up people, so no generator can reproduce them).",
     "FIXTURE: a made up profile, chat and calendar exports, and the example config, all written by tools/make_fixtures.py.",
     "DATA: one person's folder (config, keys, run state) and the lists. Never in this repository."
   ],

@@ -25,7 +25,7 @@ def prompt(session='a', **more):
 
 try:
     shutil.copytree(ROOT / 'profiles' / 'demo', home)
-    cfg = {'data_dir': str(home / 'data')}; days = Days.of(cfg); news = home / 'news.md'
+    cfg = {'data_dir': str(home / 'data')}; days = Days.of(cfg); news, later = home / 'news.md', home / 'later.md'
 
     # 1. no plan: it asks, with commands that carry the real paths; a turn nobody typed is left alone
     shown, text = prompt()
@@ -40,10 +40,12 @@ try:
     clock = dt.datetime(2030, 1, 2, 13, 5)
     assert '已经过了时间的：回邮件。' in prompt()[1] and prompt() is None
 
-    # 3. news is handed on once, even when there is nothing else to say
-    news.write_text('- 01-02 13:00 房租单到了\n', encoding='utf-8')
+    # 3. news is handed on once, even when there is nothing else to say; the rest waits for the first prompt of the next day
+    news.write_text('- 01-02 13:00 房租单到了\n', encoding='utf-8'); later.write_text('- 01-02 13:00 选窗帘\n', encoding='utf-8')
     shown, text = prompt()
-    assert shown is None and '房租单到了' in text and not news.exists() and prompt() is None
+    assert shown is None and '房租单到了' in text and not news.exists() and later.exists() and prompt() is None
+    clock = dt.datetime(2030, 1, 3, 12, 0); text = prompt()[1]; clock = dt.datetime(2030, 1, 2, 13, 5)
+    assert '选窗帘' in text and not later.exists()
 
     # 4. what is being done is quiet for 8 hours; an unreadable plan lets the prompt through and keeps the news
     days.set_state(1, 'doing'); days.set_state(2, 'doing')

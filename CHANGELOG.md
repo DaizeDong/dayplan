@@ -1,5 +1,19 @@
 # Changelog
 
+## [0.9.0] - 2026-12-29
+
+### Changed
+
+- A message is linked to the items it is about before a list is changed. Every item keeps its story in `threads.json` beside the lists: dated facts, other names, what the person was told. Half of an arrangement waits as a loose lead until the other half comes. What closed in the last two weeks is still shown to the model, so a late reminder does not bring it back.
+- The model no longer writes the news. It fills in fields (act yourself, by when, somebody waiting, loss, known, private), and a rule in `core/reconcile.py` turns them into now (`news.md`), with the plan of the next day (`later.md`), or not at all. The same thing with the same time is said once.
+- The chat hook hands on `later.md` with the first prompt of a day. `news` prints both files.
+- The `llmcall` runner asks in text mode, without tools, settings or a saved session, and keeps the model it was given on every line.
+
+### Added
+
+- `claude_sessions` source: what the person types in Claude Code windows and what each window concluded.
+- `exam/`: made up timelines with answers a program can check, a score for the load a version puts on the person, and a runner that keeps a change only when it is better. On the final 22 timelines, which no version was tuned on, one pass each with Sonnet, the load fell from 381 to 42: missed reminders 2 to 0, wrong records 20 to 2, needless interruptions 57 to 4.
+
 ## [0.8.0] - 2026-12-25
 
 ### Changed

@@ -22,6 +22,10 @@
 
 **模型提议，检查决定。** `core/store.py` 会拒绝没有证据的关闭、说不清为什么归你的新增、以及已经判过不归你的事；一次最多新增 3 条。反过来的做法是让模型直接改文件，那样一次答错就赔上整份清单。
 
+**连起来是程序的活，不是你的。** 消息是散的：换了个叫法，只说「改到周五吧」不说是哪件，一个约定一半在这个应用、一半在那个应用。所以每件事都留着来龙去脉（`core/threads.py`）：谁在哪天说了什么、别人还怎么叫它、已经跟你提醒过什么。每条消息先认出碰到哪几件事，再改清单。反过来的做法是每件事只留一行字、证据判断完就扔，那样每个联系都要你再解释一遍。
+
+**打扰你是有代价的。** 要不要打扰不由模型说了算。它只如实填几个字段：要不要你本人动手、最晚什么时候、有没有人在等、不做会损失什么、你是不是已经知道。`core/reconcile.py` 里几行规则据此决定现在说、留到第二天对日程时一起说，还是不说。
+
 **状态变了就改写这一条。** 等的东西到了，「在等」的那条要变成下一步动作。回信都来了清单还写着「等回信」，正是这个工具要解决的毛病。
 
 **两次运行之间不丢东西。** 信息源读到的新内容先落盘，模型判断完才删。中途崩了或者模型没回答，损失的只是时间。
@@ -31,8 +35,8 @@
 ## 怎么转
 
 ```
-信息源（插件） -> 新内容，先落盘 -> 模型按你的规则判断 -> 逐条检查后才改 -> 给聊天会话的一句话
- sources/*.py       <home>/inbox/      core/reconcile.py       core/store.py      <home>/news.md
+信息源（插件） -> 新内容，先落盘 -> 和旧事连上，再判断 -> 逐条检查后才改 -> 现在说，或第二天一起说
+ sources/*.py       <home>/inbox/      core/reconcile.py、threads.py  core/store.py   <home>/news.md、later.md
 ```
 
 你的文件夹，用 `--home` 或环境变量 `DAYPLAN_HOME` 指定：
@@ -41,7 +45,8 @@
 |---|---|
 | `config.json` | 接了哪些信息源、各自的账号和密码引用、用哪个模型、清单放在哪 |
 | `sources/`、`runners/`、`notifiers/` | 可选：只给自己用的插件，优先于仓库里同名的 |
-| `collect.json`、`inbox/`、`news.md`、`problems.json` | 运行状态，程序自己管 |
+| `news.md`、`later.md` | 等不得的话，和留到第二天对日程时一起说的话。各只交出去一次 |
+| `collect.json`、`inbox/`、`problems.json` | 运行状态，程序自己管 |
 
 清单文件夹，即 `config.json` 里的 `data_dir`，可以放在网盘里：
 
@@ -54,6 +59,7 @@
 | `hold.md` | 有线索但还证明不了的事 |
 | `ruled-out.md` | 不归本人或已失效的事。写在这里就不会再被加回来 |
 | `changes.md` | 每次改动：改了什么、为什么、证据是哪一条 |
+| `threads.json` | 每件事的来龙去脉，程序自己管 |
 | `rules.md` | 你的规则。模板在 `profiles/example/rules.md` |
 | `facts.md` | 不常变的事实：你的角色、哪些项目是你的、谁是谁 |
 
@@ -103,9 +109,9 @@ python -X utf8 tests/run_demo.py codex                            用一个虚�
 
 什么时候跑 `sync`：
 
-- **Claude Code：** 把 `hook` 命令登记成 `UserPromptSubmit` 钩子。上次同步超过 30 分钟它就在后台启动一次，并把 `news.md` 带给会话。配置方法见 [docs/CLAUDE_CODE.md](docs/CLAUDE_CODE.md)。
+- **Claude Code：** 把 `hook` 命令登记成 `UserPromptSubmit` 钩子。上次同步超过 30 分钟它就在后台启动一次，并把要你知道的话带给会话。配置方法见 [docs/CLAUDE_CODE.md](docs/CLAUDE_CODE.md)。
 - **Codex：** 用定时任务每 30 分钟跑一次 `beat`。Codex 没有每次提示都运行的钩子。在个人 `AGENTS.md` 里要求会话开始时先读 `news`，再告诉你有什么变化。[docs/CODEX.md](docs/CODEX.md) 提供定时命令和可直接复制的会话指令。
-- **都不用，或者都用：** 定时任务每 30 分钟跑一次 `beat`。它先同步，再按 `"notify"` 里接的通知方式告诉你改了什么：本机弹一条、推到手机、或者任意程序。没接通知方式时，消息留给下一次聊天会话。
+- **都不用，或者都用：** 定时任务每 30 分钟跑一次 `beat`。它先同步，再按 `"notify"` 里接的通知方式告诉你等不得的事：本机弹一条、推到手机、或者任意程序。没接通知方式时，消息留给下一次聊天会话。
 
 用哪个模型：`config.json` 里的 `runner`，写一个，或者写一个列表按顺序试。
 
@@ -115,11 +121,22 @@ python -X utf8 tests/run_demo.py codex                            用一个虚�
 "runner": {"use": "command", "argv": ["my-llm", "--json"]}
 ```
 
-自带的信息源：`gmail`、`telegram`、`mstodo`、`reminders_github`、`github_notifications`、`android_phone`（短信和通话）、`money`（每天记一次账、读一遍直接接入的来源，并报出快到期要付的钱）、`android_calendar`（手机自带的日历，重复的安排会展开）、`android_screen`（几点放下手机、几点拿起，用来估计作息）、`openreview`、`health_connect`、`folder`，以及接任意程序的 `command`。
+自带的信息源：`claude_sessions`（你在 Claude Code 各窗口里打的话，和每个窗口最后的结论）、`gmail`、`telegram`、`mstodo`、`reminders_github`、`github_notifications`、`android_phone`（短信和通话）、`money`（每天记一次账、读一遍直接接入的来源，并报出快到期要付的钱）、`android_calendar`（手机自带的日历，重复的安排会展开）、`android_screen`（几点放下手机、几点拿起，用来估计作息）、`openreview`、`health_connect`、`folder`，以及接任意程序的 `command`。
 
 ## 私有读取器
 
 自己的读取器、外部工具和密钥放在个人文件夹。Python 信息源放在 `<你的文件夹>/sources/`。PowerShell 读取器可以放在别处，在配置里用 `"use": "command"` 和 `argv` 列表接入。[PLUGINS.md 的外部程序接口](PLUGINS.md#source-contract-any-program) 定义了数据交换格式，也给出了完整的日历配置。
+
+## 改得好不好
+
+`exam/` 里是编出来的时间线，答案由程序核对：最后清单该是什么样，哪一刻该马上说一句，哪几刻必须安静。分数是这一版让人多费的脑力，越低越好。权重和采纳规则在 [exam/goal.md](exam/goal.md)。
+
+```
+python -X utf8 exam/improve.py score HEAD 1 2
+python -X utf8 exam/improve.py try "改了什么" "为什么"
+```
+
+`try` 让磁盘上的文件和上一次提交同场考同样的题，各考两遍，各取较差的一遍。至少好一成，漏提醒和记错都不增加，才会提交。
 
 ## 局限
 
