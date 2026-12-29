@@ -1,5 +1,11 @@
 # Changelog
 
+## [Unreleased]
+
+### Fixed
+
+- A message from another session, or a timer listed under `not_typed` in `config.json`, no longer counts as the person speaking, so it does not use up their news.
+
 ## [0.9.0] - 2026-12-29
 
 ### Changed

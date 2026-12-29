@@ -14,8 +14,9 @@ from core.day import Days, WEEK, save_text
 DAYPLAN = pathlib.Path(__file__).resolve().parent.parent / 'dayplan.py'
 REMIND_MIN, DOING_HOURS = 60, 8
 SYNC_MIN, CLAIM_MIN = 30, 10      # how old the last sync may get; how long one session's claim to start it holds
-# Turns the person did not type: task notifications, messages from other sessions, loop wakeups.
-NOT_TYPED = ('<task-notification', '<cross-session', '<agent-message', '<<autonomous', '<teammate')
+# Turns the person did not type: task notifications, messages from other sessions, loop wakeups. How their own timers
+# begin is in config.json, `not_typed`. News handed to such a turn would be used up where nobody reads it.
+NOT_TYPED = ('<task-notification', 'Another Claude session sent a message', '<cross-session', '<agent-message', '<<autonomous', '<teammate')
 
 
 def within(t, since, **span): return bool(since) and t - dt.datetime.fromisoformat(since) < dt.timedelta(**span)
@@ -111,7 +112,7 @@ def hook(home, cfg):
     test = os.environ.get('DAYPLAN_TEST')
     if os.environ.get('CLAUDE_CODE_ENTRYPOINT', '').startswith('sdk') and not test: return
     data = json.loads(sys.stdin.buffer.read().decode('utf-8') or '{}')
-    if data.get('agent_id') or (data.get('prompt') or '').lstrip().startswith(NOT_TYPED): return
+    if data.get('agent_id') or (data.get('prompt') or '').lstrip().startswith((*NOT_TYPED, *cfg.get('not_typed', ()))): return
     state = read_state(home)
     if state.get('off'): return
     days = Days.of(cfg); t = days.now(); d = days.day_of(t)

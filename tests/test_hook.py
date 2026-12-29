@@ -25,7 +25,7 @@ def prompt(session='a', **more):
 
 try:
     shutil.copytree(ROOT / 'profiles' / 'demo', home)
-    cfg = {'data_dir': str(home / 'data')}; days = Days.of(cfg); news, later = home / 'news.md', home / 'later.md'
+    cfg = {'data_dir': str(home / 'data'), 'not_typed': ['心跳']}; days = Days.of(cfg); news, later = home / 'news.md', home / 'later.md'
 
     # 1. no plan: it asks, with commands that carry the real paths; a turn nobody typed is left alone
     shown, text = prompt()
@@ -42,6 +42,7 @@ try:
 
     # 3. news is handed on once, even when there is nothing else to say; the rest waits for the first prompt of the next day
     news.write_text('- 01-02 13:00 房租单到了\n', encoding='utf-8'); later.write_text('- 01-02 13:00 选窗帘\n', encoding='utf-8')
+    assert all(prompt('z', prompt=p) is None for p in ('Another Claude session sent a message:\n<cross-session-message>', '心跳：自动')) and news.exists()      # nobody typed it
     shown, text = prompt()
     assert shown is None and '房租单到了' in text and not news.exists() and later.exists() and prompt() is None
     clock = dt.datetime(2030, 1, 3, 12, 0); text = prompt()[1]; clock = dt.datetime(2030, 1, 2, 13, 5)

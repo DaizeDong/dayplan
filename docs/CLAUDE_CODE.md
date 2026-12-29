@@ -78,4 +78,6 @@ This lives only while that session is open. It stops when you close the session,
 
 The `news` command uses up unread news, so run this heartbeat in one session only. It reads what a sync has found and does not start one itself.
 
+The hook must not take this prompt for you. Write how it begins into `config.json`, for example `"not_typed": ["Run `python"]`. Otherwise the first heartbeat of a day gets the news meant for you.
+
 For a heartbeat that does not depend on a session, schedule `beat`. The schedule commands in [CODEX.md](CODEX.md#schedule-every-30-minutes) work without Codex too. While `beat` runs every 30 minutes, the hook seldom needs to start a sync.
