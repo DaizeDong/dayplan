@@ -124,7 +124,7 @@ Which model: `"runner"` in `config.json`, one entry or a list tried in order.
 "runner": {"use": "command", "argv": ["my-llm", "--json"]}
 ```
 
-Shipped sources: `claude_sessions` (what you type in Claude Code windows, and what each window concluded), `gmail`, `telegram`, `mstodo`, `reminders_github`, `github_notifications`, `android_phone` (texts and calls), `android_calendar` (the phone's own calendar, repeating events expanded), `money` (books the money ledger once a day, reads the pulled sources, and reports payments that fall due), `android_screen` (when the phone was put down and picked up, a guess at sleep), `openreview`, `health_connect`, `folder`, and `command` for any program.
+Shipped sources: `claude_sessions` (what you type in Claude Code windows, and what each window concluded), `gmail`, `telegram`, `mstodo`, `reminders_github`, `github_notifications`, `android_phone` (texts and calls), `android_calendar` (the phone's own calendar, repeating events expanded), `money` (books the money ledger once a day, reads the pulled sources, and reports payments that fall due), `android_screen` (when the phone was put down and picked up, a guess at sleep), `android_notifications` (what is in the notification shade right now, a net under apps without a reader of their own), `openreview`, `health_connect`, `folder`, and `command` for any program.
 
 ## Private Readers
 

@@ -86,6 +86,17 @@
    "adb": "~/AppData/Local/Android/platform-tools/adb.exe"
   },
   {
+   "id": "notifications-EXAMPLE123",
+   "use": "android_notifications",
+   "title": "Phone notifications",
+   "serial": "EXAMPLE123",
+   "adb": "~/AppData/Local/Android/platform-tools/adb.exe",
+   "skip": "com\\.example\\.noisy",
+   "names": {
+    "com.example.chat": "Chat"
+   }
+  },
+  {
    "id": "sleep",
    "use": "health_connect",
    "title": "Sleep",
