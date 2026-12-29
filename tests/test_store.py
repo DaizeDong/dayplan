@@ -25,4 +25,8 @@ assert has('x', '交电费') and has(' ', '签续租合同', back.split('## 二'
 assert '礼品卡' not in back and '读书会' not in back and has(' ', '《城市热岛') and has(' ', '拿 5 公斤豆子', back.split('## 三')[1].split('## 四')[0])
 assert sum('[没执行]' in l for l in log) == 4 and len(log) == 7, log
 assert (d / 'changes.md').read_text(encoding='utf-8').count('\n- ') == 7
-shutil.rmtree(tmp); print('ok: 3 carried out, 4 refused')
+# a moved item loses the words that tell its earlier date, and keeps an earlier date that is still a deadline
+now = store.as_it_is_now
+assert now('03-09 还书（原定 03-05）：03-05 改到 03-09，带押金条', '03-05 还书') == '03-09 还书：03-09，带押金条'
+assert now('12-28 先给老师看：12-30 前交，带原件', '12-30 交稿') == '12-28 先给老师看：12-30 前交，带原件'
+shutil.rmtree(tmp); print('ok: 3 carried out, 4 refused, old dates')

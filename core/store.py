@@ -20,6 +20,25 @@ DATE = re.compile(r'^(?:约 )?\d\d-\d\d(?: \d\d:\d\d)?(?: ?(?:前|后|起|那周
 def title(text): return DATE.sub('', text.split('：')[0]).strip()
 
 
+DAY, TO = r'\d\d-\d\d', r'(?:改|推迟|推|延期|延后|延|提前)(?:到|成|为|在)\s*'
+PAST = re.compile(rf'原[定来先本]|原计划|原\s?{DAY}|本来|{TO}(?:\d|周|下|明|后)')      # words by which a part of a line says that it is history
+
+
+def as_it_is_now(new, old):
+    """The new text of an item in one line, without what still tells a date it had before: "原定 03-05",
+    "03-05 改到 03-09". Only a part that says itself that it is history goes, since an earlier date may still be a
+    deadline of something else, and only when the item got a new date. The story of the item keeps the rest."""
+    new = re.sub(r'\s+', ' ', str(new)).strip(); head, colon, note = new.partition('：')
+    front, days = re.search(DAY, head), set(re.findall(DAY, old))
+    gone = days - {front[0] if front else ''}
+    if not gone or not set(re.findall(DAY, new)) - days: return new
+    gone = '(?:' + '|'.join(sorted(gone)) + ')'
+    past = lambda part: re.search(gone, part) and PAST.search(part)
+    trim = lambda text: re.sub(r'（[^（）]*）', lambda m: '' if past(m[0]) else m[0], re.sub(rf'(?:从|由|原[定来先本]?|本来)?\s*{gone}[^，。；（）]{{0,6}}?{TO}(?={DAY})', '', text))
+    note = ''.join(part for part in re.split(r'(?<=[，。；])', trim(note)) if not past(part)).rstrip('，； ')
+    return (trim(head).strip() + (colon + note if note.strip() else '')).strip()
+
+
 def lines(root, name):
     p = pathlib.Path(root) / name
     return p.read_text(encoding='utf-8').split('\n') if p.exists() else []
@@ -133,7 +152,7 @@ def _apply(root, ops, refs, when, after):
             name, ln = refs[op['ref']]
             if name == 'closed':      # only a thread is left of it; new evidence can put it back
                 if kind != 'move': raise ValueError('已经结了的事只能用 move 重新打开')
-                text = re.sub(r'\s+', ' ', str(op.get('text') or ln)).strip()
+                text = as_it_is_now(op.get('text') or ln, ln)
                 put(op['to'], [f'- [ ] {text}']); after[op['ref']] = text
                 log.append(f"- {stamp} [重新打开到 {op['to']}] {title(text)}{SEP}{note}")
                 continue
@@ -150,14 +169,14 @@ def _apply(root, ops, refs, when, after):
                 del ls[i:j]; ruled.append(f'- {stamp[:5]} {t}{SEP}{why}'); banned.add(t); now = None
                 log.append(f'- {stamp} [移出] {t}{SEP}{note}')
             elif kind == 'update':
-                text = re.sub(r'\s+', ' ', str(op['text'])).strip()
+                text = as_it_is_now(op['text'], now)
                 ls[i] = f'{ITEM.match(ln).group(1)}- [ ] {text}'
                 renamed.append((now, text)); now = text
                 log.append(f'- {stamp} [改写] {t} → {title(text)}{SEP}{note}')
             elif kind == 'move':
                 moved = ls[i:j]
                 if op.get('text'):
-                    text = re.sub(r'\s+', ' ', str(op['text'])).strip()
+                    text = as_it_is_now(op['text'], now)
                     renamed.append((now, text)); moved[0] = f'- [ ] {text}'; now = text
                 moved[0] = moved[0].lstrip()
                 del ls[i:j]; put(op['to'], moved)
