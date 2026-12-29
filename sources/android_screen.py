@@ -10,7 +10,6 @@ import datetime as dt, pathlib, re, subprocess
 
 TITLE = '手机作息'
 NEEDS = 'adb, the phone plugged in with USB debugging allowed'
-EVERY = 3 * 3600
 EVENT = re.compile(r'time="?(\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2})"? type=(SCREEN_INTERACTIVE|SCREEN_NON_INTERACTIVE)')
 
 

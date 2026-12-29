@@ -10,7 +10,6 @@ import datetime as dt, hashlib, pathlib, re, subprocess
 
 TITLE = '手机日历'
 NEEDS = 'adb, the phone plugged in with USB debugging allowed'
-EVERY = 3 * 3600
 WEEK = '一二三四五六日'
 
 

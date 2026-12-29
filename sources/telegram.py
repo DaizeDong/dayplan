@@ -22,7 +22,17 @@ def collect(since, cfg, ctx):
     given = json.dumps({'since': since, 'session': str(session), 'keep': cfg.get('keep', [])})
     r = subprocess.run([str(python), '-X', 'utf8', __file__, given], env=env, capture_output=True, text=True, encoding='utf-8', timeout=100)
     if r.returncode: raise RuntimeError(((r.stderr or r.stdout).strip().splitlines() or ['Telegram 没读到'])[-1][:160])
-    return ctx.chat_text([tuple(json.loads(x)) for x in r.stdout.split('\n') if x.strip()]), time.time()
+    return ctx.chat_text([tuple(json.loads(x)) for x in r.stdout.split('\n') if x.strip()], cap=900), time.time()
+
+
+def shown(m):
+    """What a message says: its text, and a mark for what is not text. '' for notes like "joined the group"."""
+    f, text = m.file, (m.message or '').strip()
+    secs = f' {round(f.duration)} 秒' if f and f.duration else ''
+    mark = '' if m.web_preview else (m.photo and '图片' or m.sticker and f'贴纸 {f.emoji or ""}' or m.voice and f'语音{secs}' or m.gif and '动图'
+                                     or (m.video or m.video_note) and f'视频{secs}' or m.document and f'文件 {f.name or ""}'
+                                     or m.poll and '投票' or m.geo and '位置' or m.contact and '名片')
+    return ' '.join(filter(None, (f'[{mark.strip()}]' if mark else '', text)))
 
 
 def child(given):
@@ -47,13 +57,19 @@ def child(given):
         async def one(name, e):
             async with sem:
                 dm = isinstance(e, User)
-                out = []
+                out, texts, asked = [], {}, {}
                 async for m in c.iter_messages(e, limit=300):
                     if m.date < start: break
-                    if not (m.message or '').strip(): continue
+                    if not shown(m): continue
                     s = m.sender
                     who = ' '.join(filter(None, (getattr(s, 'first_name', None), getattr(s, 'last_name', None)))) or name
-                    out.append(('dm' if dm else 'group', name, m.date.timestamp(), bool(m.out) or m.sender_id == me.id, who, m.message))
+                    out.append(('dm' if dm else 'group', name, m.date.timestamp(), bool(m.out) or m.sender_id == me.id, who, shown(m)))
+                    texts[m.id] = shown(m)
+                    if m.reply_to_msg_id: asked[len(out) - 1] = m.reply_to_msg_id
+                older = [i for i in set(asked.values()) if i not in texts][:100]
+                texts.update({m.id: shown(m) for m in (await c.get_messages(e, ids=older) if older else []) if m})
+                for at, i in asked.items():
+                    if texts.get(i): out[at] = (*out[at][:5], f'{out[at][5]}（回复：{texts[i][:40]}）')
                 return out[::-1]
         for rows in await asyncio.gather(*(one(*x) for x in todo)):
             for r in rows: print(json.dumps(r, ensure_ascii=False))
