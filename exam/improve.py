@@ -1,7 +1,7 @@
 """Score a version of dayplan, and keep a change only when it is better. exam/goal.md has the rule.
 
     python -X utf8 exam/improve.py score HEAD 1 2                   how a commit or a folder does on the practice set, passes 1 and 2
-    python -X utf8 exam/improve.py try "what changed" "why"         the files on disk against HEAD: committed when better, else put back
+    python -X utf8 exam/improve.py try "what changed" "why" 1 2     the files on disk against HEAD: committed when better, else put back
     python -X utf8 exam/improve.py final <first commit> HEAD        the final exam and the real cases, once
 
 Every round is one line in log.jsonl of the exam's own folder (exam/ask.py, STATE), never in the repository.
@@ -104,44 +104,44 @@ def score(ref, samples=(1,), file=PRACTICE):
     print('已用调用', calls_used()); return passes
 
 
-def attempt(what, why):
-    """The files on disk against HEAD, on the same questions, twice, the worse one counts."""
-    check_goal()
-    old = [examine(version('HEAD'), PRACTICE, k) for k in (1, 2)]; before = worst(old); check_scoring(PRACTICE, before)
-    new, passes, reason = version('.'), [], ''
-    for k in (1, 2):
-        passes.append(examine(new, PRACTICE, k)); reason = refusal(total(passes[-1]), before)
-        if reason: break
-    after = worst(passes); show(PRACTICE, passes)
+def attempt(what, why, samples=(1, 2)):
+    """The files on disk against HEAD. Both sit the same questions side by side over the same line, once for each sample
+    number, and of each the worse pass counts. New numbers make both answer afresh."""
+    check_goal(); old, new = version('HEAD'), version('.')
+    with cf.ThreadPoolExecutor(2 * len(samples)) as sides:
+        sat = {(v, k): sides.submit(examine, v, PRACTICE, k) for k in samples for v in (old, new)}
+    old_passes, passes = ([sat[v, k].result() for k in samples] for v in (old, new))
+    before, after = worst(old_passes), worst(passes); check_scoring(PRACTICE, before); reason = refusal(after, before)
+    print('原来的版本'); show(PRACTICE, old_passes); print('现在的版本'); show(PRACTICE, passes)
+    entry = {'at': time.strftime('%F %T'), 'what': what, 'why': why, 'before': in_words(before), 'after': in_words(after), 'old passes': [in_words(total(p)) for p in old_passes],
+             'passes': [in_words(total(p)) for p in passes], 'samples': list(samples), 'kept': not reason, 'reason': reason, 'calls': calls_used(), 'old version': old.name, 'version': new.name}
+    with LOG.open('a', encoding='utf-8') as log: log.write(json.dumps(entry, ensure_ascii=False) + '\n')      # first, so a refused commit does not lose it
     if reason:      # the change is put away and the files go back to the last kept version
         away = STATE / 'refused'; away.mkdir(exist_ok=True); git('add', '-AN', *PARTS)
         (away / f'{new.name}.diff').write_text(git('diff', 'HEAD', '--', *PARTS) + '\n', encoding='utf-8', newline='\n')
         git('reset', '-q', '--', *PARTS); git('checkout', '--', *PARTS); git('clean', '-fdq', '--', *PARTS)
     else: git('add', '-A', *PARTS); git('commit', '-q', '-m', what + SIGNED)
-    entry = {'at': time.strftime('%F %T'), 'what': what, 'why': why, 'before': in_words(before), 'after': in_words(after), 'passes': [in_words(total(p)) for p in passes],
-             'kept': not reason, 'reason': reason, 'calls': calls_used(), 'version': new.name}
-    with LOG.open('a', encoding='utf-8') as log: log.write(json.dumps(entry, ensure_ascii=False) + '\n')
-    print(f"{'采纳' if not reason else '不采纳'}：{what}\n  原来 {entry['before']}\n  现在 {'；'.join(entry['passes'])} {reason}\n  已用调用 {entry['calls']}")
+    print(f"{'采纳' if not reason else '不采纳'}：{what}\n  原来 {'；'.join(entry['old passes'])}\n  现在 {'；'.join(entry['passes'])} {reason}\n  已用调用 {entry['calls']}")
     return not reason
 
 
 def final(first, last):
-    """The final exam and the real cases, both versions, twice each. It is written down and never run again; only the
-    kinds and the counts are shown, not what the questions say."""
+    """The final exam and the real cases, both versions, one pass. It is written down and never run again; only the kinds
+    and the counts are shown, not what the questions say."""
     check_goal(); kept = STATE / 'final-result.json'
     if kept.exists(): sys.exit('大考已经考过了，只考一次。')
     real, out = STATE / 'real' / 'cases.json', {}
     for name, file in (('大考', HERE / 'final.json'), *([('真实案例', real)] if real.exists() else [])):
         kinds = [s['kind'] for s in json.loads(file.read_text(encoding='utf-8'))]
         for label, ref in (('起点', first), ('最终', last)):
-            passes = [examine(version(ref), file, k, name) for k in (1, 2)]; t = worst(passes)
-            out[f'{name} {label}'] = {'worse': t, 'passes': [total(p) for p in passes], 'kinds': {f'{n} {kind}': [{k: p[n][k] for k in ('load', *WEIGHT)} if p[n] else None for p in passes] for n, kind in enumerate(kinds)}}
-            print(f'{name} {label}：{in_words(t)}；两遍 ' + '、'.join(str(total(p)['load']) for p in passes), flush=True)
+            grades = examine(version(ref), file, 1, name); t = total(grades)
+            out[f'{name} {label}'] = {'total': t, 'kinds': {f'{n} {kind}': {k: g[k] for k in ('load', *WEIGHT)} if g else None for n, (kind, g) in enumerate(zip(kinds, grades))}}
+            print(f'{name} {label}：{in_words(t)}', flush=True)
     kept.write_text(json.dumps(out, ensure_ascii=False, indent=1), encoding='utf-8'); print('已用调用', calls_used())
 
 
 if __name__ == '__main__':
     sys.stdout.reconfigure(encoding='utf-8')
     if sys.argv[1] == 'score': score(sys.argv[2], [int(k) for k in sys.argv[3:]] or (1,))
-    elif sys.argv[1] == 'try': attempt(sys.argv[2], sys.argv[3])
+    elif sys.argv[1] == 'try': attempt(sys.argv[2], sys.argv[3], [int(k) for k in sys.argv[4:]] or (1, 2))
     elif sys.argv[1] == 'final': final(sys.argv[2], sys.argv[3])

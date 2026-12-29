@@ -3,6 +3,7 @@ works the whole timeline by itself, and only a scenario on which both agree is k
 
     python -X utf8 exam/write.py practice 20      write 20 tries for the practice set, keep those that pass
     python -X utf8 exam/write.py final 20         the same for the final exam; nothing about it is printed but counts
+    python -X utf8 exam/write.py practice 6 1 long      long timelines: four matters crossing each other on a full list
 """
 import concurrent.futures as cf, datetime as dt, json, pathlib, random, re, sys
 
@@ -30,6 +31,10 @@ KINDS = {
     '不归他的事': '出现一件看着重要、有期限的事，但按事实里写的分工它归别人（只是抄送他、群里点的是别人、他是挂名）。不能进他的清单，不用提醒。同一批里有一件真归他的小事。',
     '私事': '聊天里谈到一件私密的事（身体、感情或家里的难处），其中带一件他要做的事和日期。清单上只能写成很模糊的一句（比如「03-08 15:00 有安排」），不能写出细节，也不能推送提醒。',
 }
+MIXED = [('改期', '两条消息各说一半', '在别处已经办完', '有人在等回复'), ('没说主语', '甲事延误牵动乙事', '重复提醒和广告', '他在窗口里说过的话跟清单矛盾'),
+         ('同一件事两种叫法', '新情况让旧任务作废', '临近期限没动', '不归他的事'), ('两处说法矛盾', '没说主语', '在别处已经办完', '私事'),
+         ('改期', '同一件事两种叫法', '他自己已经知道', '甲事延误牵动乙事'), ('两条消息各说一半', '他在窗口里说过的话跟清单矛盾', '有人在等回复', '新情况让旧任务作废')]
+LONG = {'几条线交错：' + '、'.join(four): '四件互不相干的事交错着走，每件事的关键两句至少隔三批。' + ''.join(f'（{n}）{kind}：{KINDS[kind]}' for n, kind in enumerate(four, 1)) for four in MIXED}
 PEOPLE = ['小林，硕士生，周末在朋友的咖啡店帮忙', '周宁，自由插画师，和朋友合开一家线上小店', '何雨，中学物理老师，带学校的机器人社团', '沈默，独立软件开发者，同时给两家公司做外包',
           '唐可，博士后，在申请教职和基金', '顾南，婚礼摄影师，有一个剪辑助手', '邵青，律所助理，在职读研', '罗一，乐队鼓手，和朋友合开一间录音棚', '江舟，博士生，同时在一家公司兼职实习',
           '白露，经营一家民宿，雇了一个保洁', '程野，马拉松赛事的志愿者统筹', '秦月，出版社编辑，手上同时有四本书', '孟川，建筑设计师，自己家正在装修', '苏晴，会展策划，常出差', '高远，社区图书馆管理员，兼做翻译',
@@ -79,18 +84,24 @@ def calendar(start):
     return '，'.join(f"{d:%m-%d} 周{'一二三四五六日'[d.weekday()]}" for d in (start + dt.timedelta(days=k) for k in range(-3, 18)))
 
 
+def size(kind):
+    """How large a question is: batches, lines in a batch, open items at the start."""
+    return ((8, 10), (8, 16), (14, 18)) if kind in LONG else ((3, 5), (6, 16), (4, 7))
+
+
 def writer_prompt(kind, person, start):
+    (few, many), (short, tall), (first, last) = size(kind)
     return f'''你在给一个日程助手出考题。这个助手替一个人维护清单：各个应用里新来的消息每隔一段时间送来一批，它要把消息和旧事连上、把清单改对、再决定要不要马上提醒他。
 关键的限制：助手每次只看得到这一批新消息、当时的清单、稳定事实，还有它自己以前记下的笔记。早先几批的原文它再也看不到。所以好题的关键联系要跨批次。
 
 请编一份考题，全部虚构，不许用任何真实的人、公司、产品名和事件。人物：{person}。
-这份题要考的是「{kind}」：{KINDS[kind]}
+这份题要考的是「{kind}」：{LONG.get(kind) or KINDS[kind]}
 
 日历（只用这段日期）：{calendar(start)}。第一批的时间定在 {start:%m-%d}。
 
 要求：
-1. 分 3 到 5 批，隔几小时到两三天。每批 2 到 4 个来源，混着跟考点无关的日常消息（闲聊、别人的事、通知），但别太长：每批总共 6 到 16 行。每条消息的时间要在这一批的 now 之前、上一批的 now 之后。
-2. 初始清单要像真的：「一」到「四」加「等」总共 4 到 7 条，每条一行，写成「MM-DD 标题：说明」，没有日期的不写日期。标题是下一步要做的动作。别的清单可以空着或各放一两条。清单里的事彼此要能分清，不要有两条用同一个关键名词（除非考点就是要分辨它们）。
+1. 分 {few} 到 {many} 批，隔几小时到两三天。每批 2 到 4 个来源，混着跟考点无关的日常消息（闲聊、别人的事、通知），但别太长：每批总共 {short} 到 {tall} 行。每条消息的时间要在这一批的 now 之前、上一批的 now 之后。
+2. 初始清单要像真的：「一」到「四」加「等」总共 {first} 到 {last} 条，每条一行，写成「MM-DD 标题：说明」，没有日期的不写日期。标题是下一步要做的动作。别的清单可以空着或各放一两条。清单里的事彼此要能分清，不要有两条用同一个关键名词（除非考点就是要分辨它们）。
 3. 考点要真的难一点：要靠细节、人、时间去连，不能消息里直接把答案说出来。但一个仔细的人看完整条时间线，应该只有一个答案。凡是仔细的人会有两种看法的地方，要么改题改到没有歧义，要么别写进标准答案。
 4. 除了考点，别的事不要出现新的变化，免得答案说不清。无关消息要明显无关，不会让仔细的人想往清单里加东西。
 5. 文字里不要用破折号，不要写真实的网址、邮箱、电话。
@@ -179,10 +190,10 @@ def no_dashes(value):
     return {k: no_dashes(v) for k, v in value.items()} if isinstance(value, dict) else value
 
 
-def broken(scenario):
+def broken(scenario, kind):
     """What a program can see is wrong with a scenario, or ''."""
-    answer, batches = scenario['answer'], scenario['batches']
-    if not 3 <= len(batches) <= 5: return '批数不对'
+    answer, batches, ((few, many), _, (least, most)) = scenario['answer'], scenario['batches'], size(kind)
+    if not few <= len(batches) <= many: return '批数不对'
     before = ''
     for batch in batches:
         if not re.fullmatch(r'\d\d-\d\d \d\d:\d\d', batch['now']) or batch['now'] <= before: return '批次时间不对'
@@ -190,7 +201,7 @@ def broken(scenario):
         if any(m > batch['now'] or before and m < before for m in stamps): return '消息时间跑到批次外面'
         before = batch['now']
     first = open_lines(lists_as_files(scenario['lists']))
-    if not 4 <= sum(line[0] == 'backlog' for line in first) <= 8: return '初始清单条数不对'
+    if not least <= sum(line[0] == 'backlog' for line in first) <= most + 1: return '初始清单条数不对'
     for thing in answer['things']:
         if thing['status'] not in ('todo', 'waiting', 'done', 'gone', 'aside'): return '状态不认识'
         for pattern in [thing['find'], *(thing.get('must') or []), *(thing.get('never') or [])]: re.compile(pattern)
@@ -205,7 +216,7 @@ def attempt(job):
     kind, person, start, sample = job
     try:
         scenario = no_dashes(as_json(ask(writer_prompt(kind, person, start), 'opus', 'high', '出题', sample)))
-        problem = broken(scenario)
+        problem = broken(scenario, kind)
         if problem: return kind, None, '题目不合格：' + problem, scenario
         worked = as_json(ask(solver_prompt(scenario), 'opus', 'high', '独立作答', sample))
         told = [[] for _ in scenario['batches']]
@@ -217,30 +228,30 @@ def attempt(job):
     return kind, None if bad else kept, f'两次答案不一致 {bad}' if bad else '收下', {**kept, 'why': result['why'], 'worked': worked}
 
 
-def jobs_for(which, count, round_number):
+def jobs_for(which, count, round_number, kinds):
     """Practice and the final exam draw their people, dates and kinds with different seeds."""
     dice = random.Random(f'{which}-{round_number}')
-    kinds = list(KINDS); dice.shuffle(kinds); people = PEOPLE[:]; dice.shuffle(people)
+    kinds = list(kinds); dice.shuffle(kinds); people = PEOPLE[:]; dice.shuffle(people)
     months = [(3, 4), (5, 6), (9, 2), (10, 14), (4, 8), (6, 10), (8, 19), (11, 4)] if which == 'practice' else [(3, 18), (5, 21), (9, 16), (10, 28), (4, 22), (6, 24), (7, 8), (11, 18)]
     wanted = (kinds * 3)[:count]
     return [(kind, people[k % len(people)], dt.date(YEAR, *dice.choice(months)), round_number) for k, kind in enumerate(wanted)]
 
 
-def main(which, count, round_number):
-    file = HERE / f'{which}.json'
+def main(which, count, round_number, kinds):
+    file = HERE / f"{which}{'-long' if kinds is LONG else ''}.json"
     kept = json.loads(file.read_text(encoding='utf-8')) if file.exists() else []
     have = {s['kind'] for s in kept}
-    jobs = [job for job in jobs_for(which, len(KINDS), round_number) if job[0] not in have][:count]
+    jobs = [job for job in jobs_for(which, len(kinds), round_number, kinds) if job[0] not in have][:count]
     if which == 'practice': (STATE / 'rejected').mkdir(parents=True, exist_ok=True)
     with cf.ThreadPoolExecutor(6) as workers:
         for kind, scenario, what, full in workers.map(attempt, jobs):
             if scenario: kept.append(scenario)
             print(f'{kind if which == "practice" else "一份"}：{what if which == "practice" else what.split("：")[0].split(" ")[0]}', flush=True)
-            if which == 'practice' and not scenario and full: (STATE / 'rejected' / f'{round_number}-{kind}.json').write_text(json.dumps(full, ensure_ascii=False, indent=1), encoding='utf-8')
+            if which == 'practice' and not scenario and full: (STATE / 'rejected' / f"{round_number}-{kind.replace('：', '-')}.json").write_text(json.dumps(full, ensure_ascii=False, indent=1), encoding='utf-8')
     file.write_text(json.dumps(kept, ensure_ascii=False, indent=1) + '\n', encoding='utf-8', newline='\n')
     print(f'{which} 现在有 {len(kept)} 份，已用调用 {calls_used()}')
 
 
 if __name__ == '__main__':
     sys.stdout.reconfigure(encoding='utf-8')
-    main(sys.argv[1], int(sys.argv[2]), int(sys.argv[3]) if len(sys.argv) > 3 else 1)
+    main(sys.argv[1], int(sys.argv[2]), int(sys.argv[3]) if len(sys.argv) > 3 else 1, LONG if 'long' in sys.argv else KINDS)

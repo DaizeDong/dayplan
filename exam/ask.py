@@ -8,7 +8,7 @@ import contextlib, hashlib, importlib.util, json, os, pathlib, sqlite3, time
 STATE = pathlib.Path(os.environ.get('DAYPLAN_EXAM_STATE') or pathlib.Path(os.environ.get('LOCALAPPDATA') or pathlib.Path.home()) / 'dayplan-connect')
 ANSWERS, SLOTS = STATE / 'answers', STATE / 'slots'
 LINE = 'cc'
-CALL_LIMIT, AT_ONCE, AFTER_FAILURES, TIMEOUT = 1500, 6, 3, 420
+CALL_LIMIT, AT_ONCE, AFTER_FAILURES, TIMEOUT = 1700, 6, 3, 420
 spec = importlib.util.spec_from_file_location('exam_runner', pathlib.Path(__file__).resolve().parent.parent / 'runners' / 'llmcall.py')      # never the played version's
 runner = importlib.util.module_from_spec(spec); spec.loader.exec_module(runner)
 for name in [k for k in os.environ if k.startswith(('CLAUDE', 'ANTHROPIC')) and k != 'CLAUDE_CONFIG_DIR']: del os.environ[name]      # nothing of the session this was started from
