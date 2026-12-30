@@ -9,14 +9,14 @@ config: adb (path of adb), serial, hours (the shortest gap worth reporting, defa
 import datetime as dt, pathlib, re, subprocess
 
 TITLE = '手机作息'
-NEEDS = 'adb, the phone plugged in with USB debugging allowed'
+NEEDS = 'adb, the phone plugged in with USB debugging allowed, or its Wi-Fi address in `wifi`'
 EVENT = re.compile(r'time="?(\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2})"? type=(SCREEN_INTERACTIVE|SCREEN_NON_INTERACTIVE)')
 
 
 def collect(since, cfg, ctx):
     adb = pathlib.Path(cfg['adb']).expanduser() if cfg.get('adb') else None
     if not adb or not adb.exists(): raise RuntimeError('config.json 里手机作息的 adb 没写，或者那个位置不存在')
-    r = subprocess.run([str(adb), '-s', cfg['serial'], 'shell', 'dumpsys usagestats'], capture_output=True, text=True,
+    r = subprocess.run([str(adb), '-s', ctx.phone(adb, cfg), 'shell', 'dumpsys usagestats'], capture_output=True, text=True,
                        encoding='utf-8', errors='replace', timeout=90)
     if r.returncode: raise RuntimeError('手机没连上，或者没点允许 USB 调试')
     events = sorted({(dt.datetime.strptime(a, '%Y-%m-%d %H:%M:%S'), b) for a, b in EVENT.findall(r.stdout)})

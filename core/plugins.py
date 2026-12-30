@@ -20,7 +20,7 @@ again, plug in the phone), raise RuntimeError with one sentence saying what: the
 Text from chats goes through ctx.chat_text(rows), rows being (kind, chat, unix time, mine, who, text) with kind
 'dm', 'group' or 'room'. Everything else builds its own lines. Passwords, codes and links are masked by ctx.mask.
 """
-import collections, datetime as dt, importlib.util, os, pathlib, re, shutil, sys, tempfile, time
+import subprocess, collections, datetime as dt, importlib.util, os, pathlib, re, shutil, sys, tempfile, time
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent
 TEXT_CAP = 200
@@ -57,6 +57,14 @@ class Ctx:
 
     def __init__(self, home, config):
         self.home, self.config = pathlib.Path(home), config      # home: this person's local folder (marks, keys)
+
+    @staticmethod
+    def phone(adb, cfg):
+        """The adb name an Android phone answers to now: its serial on the cable, else its `wifi` address (host:port)."""
+        ask = lambda *a: subprocess.run([str(adb), *a], capture_output=True, text=True, stdin=subprocess.DEVNULL, timeout=20).stdout.strip()
+        if not cfg.get('wifi') or ask('-s', cfg['serial'], 'get-state') == 'device': return cfg['serial']
+        ask('connect', cfg['wifi'])
+        return cfg['wifi'] if ask('-s', cfg['wifi'], 'get-state') == 'device' else cfg['serial']
 
     def secret(self, ref):
         """A password or token. 'env:NAME', 'file:path', 'cv://record/field' (credvault), or the value itself."""

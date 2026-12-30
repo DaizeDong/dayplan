@@ -7,7 +7,7 @@ expression), names ({package: name to show}).
 import collections, datetime as dt, pathlib, re, subprocess, time
 
 TITLE = '手机通知'
-NEEDS = 'adb, the phone plugged in with USB debugging allowed'
+NEEDS = 'adb, the phone plugged in with USB debugging allowed, or its Wi-Fi address in `wifi`'
 NOISE = r'android|com\.android\.(systemui|vending|settings|mtp)|com\.termux.*'
 
 
@@ -19,7 +19,8 @@ def value(record, name):
 def collect(since, cfg, ctx):
     adb = pathlib.Path(cfg['adb']).expanduser() if cfg.get('adb') else None
     if not adb or not adb.exists(): raise RuntimeError('config.json 里手机的 adb 没写，或者那个位置不存在')
-    run = lambda *a: subprocess.run([str(adb), '-s', cfg['serial'], *a], capture_output=True, text=True, encoding='utf-8', errors='replace', timeout=40).stdout
+    phone = ctx.phone(adb, cfg)
+    run = lambda *a: subprocess.run([str(adb), '-s', phone, *a], capture_output=True, text=True, encoding='utf-8', errors='replace', timeout=40).stdout
     if run('get-state').strip() != 'device': raise RuntimeError('手机没连上，或者没点允许 USB 调试')
     now, seen = time.time(), collections.OrderedDict()
     skip, dull = re.compile(rf"(?:{NOISE}|{cfg.get('skip') or '(?!)'})\Z"), re.compile(cfg.get('skip_title') or '(?!)')

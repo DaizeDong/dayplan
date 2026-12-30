@@ -6,7 +6,7 @@ config: adb (path of adb), serial (USB serial number).
 import collections, datetime as dt, pathlib, re, subprocess
 
 TITLE = '手机'
-NEEDS = 'adb, the phone plugged in with USB debugging allowed'
+NEEDS = 'adb, the phone plugged in with USB debugging allowed, or its Wi-Fi address in `wifi`'
 CODE_SMS = re.compile(r'(?i)verification|one.?time|passcode|security code|验证码|校验码|动态码|\bOTP\b|\bcode (is|:)|\b(this|enter|payment) code\b|\bcode:? \d{4,8}\b')
 
 
@@ -21,7 +21,7 @@ def rows_of(text, fields):
 def collect(since, cfg, ctx):
     adb = pathlib.Path(cfg['adb']).expanduser() if cfg.get('adb') else None
     if not adb or not adb.exists(): raise RuntimeError('config.json 里手机的 adb 没写，或者那个位置不存在')
-    serial, mask = cfg['serial'], ctx.mask
+    serial, mask = ctx.phone(adb, cfg), ctx.mask
 
     def ask(uri, fields, where=''):
         cmd = f'content query --uri {uri} --projection {":".join(fields)}' + (f' --where "{where}" --sort "date ASC"' if where else '')

@@ -13,6 +13,7 @@
 
 ### Fixed
 
+- The `android_` sources fall back to the phone's Wi-Fi address, set as `wifi`, when no cable is in.
 - When an item gets a new date, the words that still tell the earlier one ("原定 03-05", "03-05 改到 03-09") are taken out of its line. An earlier date that is still a deadline stays.
 - A message from another session, or a timer listed under `not_typed` in `config.json`, no longer counts as the person speaking, so it does not use up their news.
 

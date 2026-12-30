@@ -9,7 +9,7 @@ Upcoming events are a state, not a stream: the text is returned when the list ch
 import datetime as dt, hashlib, pathlib, re, subprocess
 
 TITLE = '手机日历'
-NEEDS = 'adb, the phone plugged in with USB debugging allowed'
+NEEDS = 'adb, the phone plugged in with USB debugging allowed, or its Wi-Fi address in `wifi`'
 WEEK = '一二三四五六日'
 
 
@@ -18,7 +18,7 @@ def collect(since, cfg, ctx):
     if not adb or not adb.exists(): raise RuntimeError('config.json 里手机日历的 adb 没写，或者那个位置不存在')
     now = dt.datetime.now(); start = int(now.timestamp() * 1000); end = start + int(cfg.get('days', 7)) * 86400000
     cmd = f'content query --uri content://com.android.calendar/instances/when/{start}/{end} --projection title:begin:allDay --sort "begin ASC"'
-    r = subprocess.run([str(adb), '-s', cfg['serial'], 'shell', cmd], capture_output=True, text=True, encoding='utf-8', errors='replace', timeout=60)
+    r = subprocess.run([str(adb), '-s', ctx.phone(adb, cfg), 'shell', cmd], capture_output=True, text=True, encoding='utf-8', errors='replace', timeout=60)
     if r.returncode or 'Exception' in (r.stdout + r.stderr)[:400]:
         raise RuntimeError('手机没连上，或者没点允许 USB 调试' if 'device' in (r.stderr + r.stdout).lower() else (r.stderr or r.stdout).strip()[:160])
     skip, lines = re.compile(cfg['skip']) if cfg.get('skip') else None, []
