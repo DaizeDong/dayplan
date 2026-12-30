@@ -92,7 +92,7 @@ def reminder(home, days, d, t, state, session, cmd):
     if not plan or not (plan.get('items') or plan.get('rest')):      # a rest day taken back leaves an empty plan
         if state.get('later') and t < dt.datetime.fromisoformat(state['later']): return '', ''
         return '今天还没定计划，先花一分钟定一下', ask_text(days, d, cmd)
-    todo = [i for i in days.open_items(plan) if not (i['state'] == 'doing' and within(t, i['at'], hours=DOING_HOURS))]
+    todo = [i for i in days.shown({'day': str(d), 'items': [], **plan}) if i['state'] in ('open', 'doing') and not (i['state'] == 'doing' and within(t, i['at'], hours=DOING_HOURS))]
     if not todo: return '', ''
     late = [i for i in todo if i.get('by') and t >= days.due(d, i['by'])]
     ids = [f"{d}#{i['n']}" for i in late]

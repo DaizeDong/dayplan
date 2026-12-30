@@ -73,12 +73,12 @@ def clock(by):
 class Days:
     """The day plans and the backlog of one person. `root` is the folder of the lists (data_dir)."""
 
-    def __init__(self, root, day_start=4):
-        self.root, self.start = pathlib.Path(root), int(day_start)
+    def __init__(self, root, day_start=4, one_at_a_time=False):
+        self.root, self.start, self.one = pathlib.Path(root), int(day_start), bool(one_at_a_time)
         self.backlog_file = self.root / 'backlog.md'
 
     @classmethod
-    def of(cls, cfg): return cls(cfg['data_dir'], cfg.get('day_start', 4))
+    def of(cls, cfg): return cls(cfg['data_dir'], cfg.get('day_start', 4), cfg.get('one_at_a_time', False))
 
     # time
     def now(self): return dt.datetime.now().replace(microsecond=0)
@@ -113,6 +113,17 @@ class Days:
         d, far = dt.date.fromisoformat(plan['day']), dt.datetime.max
         its = [i for i in plan.get('items', []) if i['state'] != 'dropped']
         return sorted(its, key=lambda i: (i['state'] == 'done', self.due(d, i.get('by')) or far, i['n']))
+
+    def shown(self, plan):
+        """The items to put in front of the person. With `one_at_a_time` only one that is not done: what they are doing,
+        or else the next one due. One whose time has passed waits behind it, so it never hides the next deadline."""
+        its = self.ordered(plan)
+        live = [i for i in its if i['state'] != 'done']
+        if not self.one or len(live) < 2: return its
+        d, now, far = dt.date.fromisoformat(plan['day']), self.now(), dt.datetime.max
+        due = lambda i: self.due(d, i.get('by'))
+        first = min(live, key=lambda i: (i['state'] != 'doing', 2 if not due(i) else due(i) <= now, due(i) or far, i['n']))
+        return [first] + [i for i in its if i['state'] == 'done']
 
     @staticmethod
     def line(i):

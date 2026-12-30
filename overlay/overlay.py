@@ -66,7 +66,7 @@ class App:
         self.f_x = tkfont.Font(family=FAMILY, size=12, weight='bold', overstrike=True)
         self.expanded = self.moved = self.pressed = self.news = False
         self.seen, self.fired = None, set()
-        self.plan, self.rows, self.day = None, [], self.days.today()
+        self.plan, self.rows, self.timed, self.day = None, [], [], self.days.today()
         self.unread = self.failed = ''      # the plan cannot be read; something the person clicked did not work
         self.menu = tk.Menu(r, tearoff=0)
         self.menu.add_command(label='打开面板', command=self.open_panel)
@@ -87,10 +87,10 @@ class App:
         self.day = self.days.today()
         try:
             self.plan = p = self.days.load(self.day)
-            self.rows = [(i['n'], title(i['text']), i.get('by'), self.days.due(self.day, i.get('by')), i['state'] == 'done')
-                         for i in (self.days.ordered(p) if p else [])]
+            self.rows, self.timed = ([(i['n'], title(i['text']), i.get('by'), self.days.due(self.day, i.get('by')), i['state'] == 'done')
+                                      for i in (pick(p) if p else [])] for pick in (self.days.shown, self.days.ordered))
             self.unread = ''
-        except Exception as e: self.plan, self.rows, self.unread = None, [], f'今天的计划读不出来（{type(e).__name__}）'
+        except Exception as e: self.plan, self.rows, self.timed, self.unread = None, [], [], f'今天的计划读不出来（{type(e).__name__}）'
         try: self.news = bool(self.news_file.read_text(encoding='utf-8').strip())
         except (OSError, ValueError): self.news = False
         try:
@@ -207,7 +207,7 @@ class App:
     # reminders
     def remind(self):
         t = self.days.now()
-        for n, name, by, due, done in self.rows:
+        for n, name, by, due, done in self.timed:      # every deadline rings, also of an item that is not on the strip
             if done or not due: continue
             for when, head, color in ((due - dt.timedelta(minutes=WARN_MIN), f'还有 {WARN_MIN} 分钟', C_NEXT), (due, '到点了', C_LATE)):
                 k = (self.day, n, by, head)

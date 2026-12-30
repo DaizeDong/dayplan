@@ -32,6 +32,13 @@ try:
     assert '还没定计划' in shown and f'--home "{home.resolve().as_posix()}" day add' in text and 'backlog.md' in text, text
     assert prompt(agent_id='x') is None and prompt(prompt='<task-notification>done') is None
 
+    # 1b. one at a time: the next one due, not the one whose time has passed; what is being done goes first
+    one, plan = Days(home / 'data', 4, True), {'day': '2030-01-02', 'items': [
+        {'n': 1, 'text': 'a', 'by': '11:00', 'state': 'open'}, {'n': 2, 'text': 'b', 'by': '18:00', 'state': 'open'}, {'n': 3, 'text': 'c', 'state': 'done'}]}
+    assert [i['n'] for i in one.shown(plan)] == [2, 3] and [i['n'] for i in days.shown(plan)] == [1, 2, 3]
+    plan['items'][0]['state'] = 'doing'
+    assert [i['n'] for i in one.shown(plan)] == [1, 3]
+
     # 2. a plan: named once an hour per session, sooner when something became late
     days.add('交电费', by='18:00', done_when='看到缴费成功'); days.add('回邮件', by='13:00')
     shown, text = prompt()

@@ -44,6 +44,8 @@ Check the paths again after moving either folder. The hook lets the prompt throu
 
 It stays silent on turns you did not type: subagents, task notifications, messages from other sessions, autonomous wakeups, and runs through the SDK.
 
+With `"one_at_a_time": true` in `config.json`, the reminder and the strip on the desktop show one unfinished item at a time.
+
 A day starts at `day_start` in `config.json`, 4 o'clock by default. Before that hour it is still the day before. What was said to which session is in `state.json` in your folder.
 
 ## Commands A Session Uses
