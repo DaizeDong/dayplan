@@ -172,6 +172,10 @@ def doctor(home, cfg):
 
 
 def main():
+    argv = sys.argv[1:]; at = 2 if argv[:1] == ['--home'] else 0
+    if argv[at:at + 1] == ['do']:         # the words after it belong to the action, options included
+        from core import actions
+        sys.exit(actions.cli(argv[at + 1:], find_home(argv[1] if at else None)))
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument('--home', help='the person\'s folder; else DAYPLAN_HOME, DAYPLAN_CONFIG, or a folder named dayplan-config beside this one')
     sub = ap.add_subparsers(dest='c', required=True)
@@ -181,6 +185,7 @@ def main():
     a = sub.add_parser('day'); a.add_argument('verb', choices=('show', 'add', 'start', 'done', 'drop', 'open', 'rest', 'unrest', 'later', 'off', 'on'))
     a.add_argument('arg', nargs='?', help='the text for add, the item number for start/done/drop/open, days for show, minutes for later')
     a.add_argument('--by', help='HH:MM'); a.add_argument('--done-when')
+    sub.add_parser('do', help='run one of your own actions; alone, list them')
     for c in ('panel', 'overlay', 'board', 'hook', 'money'): sub.add_parser(c, add_help=False).add_argument('rest', nargs=argparse.REMAINDER)
     o, extra = ap.parse_known_args()      # REMAINDER takes no leading option, so the parts' own options arrive here
     if o.c in ('panel', 'overlay', 'board', 'hook', 'money'): o.rest = extra + o.rest

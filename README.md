@@ -28,6 +28,8 @@ What it is not:
 
 **What an agent can do is not your task.** After a pass that changed something, a second short question asks whether an agent can take a step first: open the attachment and check the dates, read the notice that shows only a title, draft the list somebody asked for, tell another window about a change. The step goes to `for-agent.md`, not to you. Sending, paying, signing in, signing, deciding and what only you know stay yours. The model has to say whether a step needs any of these, and the code drops it if so. The code also allows four kinds of step only, and cuts a sentence at its first act on the outside.
 
+**What was worked out once becomes a command.** A step an agent had to find out, such as how a message is sent, is kept as an action in your folder and run with `do`. The alternative, working it out in every conversation, is slow and comes out different each time.
+
 **State changes rewrite the item.** When the thing you were waiting for arrives, the waiting item becomes the next action. A list that still says "waiting for the reply" after the reply came is the failure this tool was written against.
 
 **Nothing new is lost between runs.** What a source returns is queued on disk and deleted only after it was judged. A run that dies, or a model that does not answer, costs time and no evidence.
@@ -95,6 +97,7 @@ python -X utf8 dayplan.py --home "<your folder>" collect --days 3    preview sou
 python -X utf8 dayplan.py --home "<your folder>" reconcile --dry     only show what the model would change
 python -X utf8 dayplan.py --home "<your folder>" news                print unread news, then clear it
 python -X utf8 dayplan.py --home "<your folder>" day add "text" --by 22:00   today's plan: add, start N, done N, drop N, show
+python -X utf8 dayplan.py --home "<your folder>" do                  list your own actions; do <name> runs one
 python -X utf8 dayplan.py --home "<your folder>" panel --open        the local panel in the browser
 python -X utf8 dayplan.py --home "<your folder>" overlay             the small strip on the desktop with the current item
 python -X utf8 dayplan.py --home "<your folder>" money sync          book money movements from mail notices into a local ledger

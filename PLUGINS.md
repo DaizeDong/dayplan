@@ -203,6 +203,17 @@ Shipped notifiers: `toast` (this computer's screen, Windows), `ntfy` (a push to 
 
 What a notifier must not do: send anything but the text it was given, or send it to anyone but the person whose folder this is.
 
+## Action Contract
+
+An action is something done more than once, kept as one command so that nobody has to work out the steps again. Put a Python file in `<your folder>/actions/`. The first line of its docstring says what it does.
+
+```text
+python dayplan.py --home "<your folder>" do                    list the actions
+python dayplan.py --home "<your folder>" do <name> [words]     run one
+```
+
+It runs as a program of its own with `DAYPLAN_HOME` set, and its exit code is passed on. This repository ships no action. One that sends or pays must keep the check its owner has set for that.
+
 ## Outside Tools
 
 A tool that a source depends on, such as a key reader or a database decryptor, is not part of dayplan. Attach it in one of two ways:

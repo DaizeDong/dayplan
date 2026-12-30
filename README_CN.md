@@ -28,6 +28,8 @@
 
 **代理能办的，不算你的事。** 每次核对改了东西，会再问一句很短的：有没有一步代理能先办？打开附件核对日期，读一读只看得到标题的通知，把别人要的单子先起草好，把变化告诉另一个窗口。这一步写进 `for-agent.md`，不写给你。对外发送、付钱、登录、签字、拍板和只有你知道的事都留给你：模型要写明这一步需不需要这些，需要的由代码丢掉；代码只放行四种步骤，一句话写到对外的动作就从那里截断。
 
+**摸清过一次的做法就变成一条命令。** 代理摸索出来的步骤，比如怎么发一条消息，存成你文件夹里的一个动作，用 `do` 来跑。反过来的做法是每次对话都重新摸索一遍，又慢，每次做出来还不一样。
+
 **状态变了就改写这一条。** 等的东西到了，「在等」的那条要变成下一步动作。回信都来了清单还写着「等回信」，正是这个工具要解决的毛病。
 
 **两次运行之间不丢东西。** 信息源读到的新内容先落盘，模型判断完才删。中途崩了或者模型没回答，损失的只是时间。
@@ -95,6 +97,7 @@ python -X utf8 dayplan.py --home "<你的文件夹>" collect --days 3    预览�
 python -X utf8 dayplan.py --home "<你的文件夹>" reconcile --dry     只看模型打算怎么改，不改
 python -X utf8 dayplan.py --home "<你的文件夹>" news                显示未读消息，然后清除
 python -X utf8 dayplan.py --home "<你的文件夹>" day add "事情" --by 22:00    今天的计划：add、start N、done N、drop N、show
+python -X utf8 dayplan.py --home "<你的文件夹>" do                  列出你自己的动作；do <名字> 运行一个
 python -X utf8 dayplan.py --home "<你的文件夹>" panel --open        本机面板，在浏览器里打开
 python -X utf8 dayplan.py --home "<你的文件夹>" overlay             桌面上的悬浮条，显示现在该做的那件
 python -X utf8 dayplan.py --home "<你的文件夹>" money sync          从邮件通知里记账，账本只在本机
