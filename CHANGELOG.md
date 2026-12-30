@@ -4,6 +4,7 @@
 
 ### Added
 
+- `window_log` in `config.json`: the strip on the desktop also notes which window was in front and for how long, in a file on this computer. Off by default; private browser windows keep no title.
 - `one_at_a_time` in `config.json`: the strip on the desktop and the reminder in the chat show one unfinished item, the next one due, and the following one after it is done. The panel still lists the whole day.
 - `do`: runs your own actions, one Python file each in `<your folder>/actions/`. `do` alone lists them.
 - `steam`: which games were played, from the file Steam keeps on this computer. No sign-in.

@@ -15,6 +15,7 @@ import tkinter.font as tkfont
 from core.day import Days
 from overlay import switch
 from overlay.switch import WIN
+from overlay.windows import Log
 from panel import progress
 
 FAMILY = 'Microsoft YaHei UI'
@@ -64,6 +65,7 @@ class App:
         self.f_big, self.f = (tkfont.Font(family=FAMILY, size=n, weight='bold') for n in (14, 12))
         self.f_s = tkfont.Font(family=FAMILY, size=10)
         self.f_x = tkfont.Font(family=FAMILY, size=12, weight='bold', overstrike=True)
+        self.log = Log(cfg['window_log']) if WIN and cfg.get('window_log') else None
         self.expanded = self.moved = self.pressed = self.news = False
         self.seen, self.fired = None, set()
         self.plan, self.rows, self.timed, self.day = None, [], [], self.days.today()
@@ -115,6 +117,7 @@ class App:
     def keep_top(self):
         self.root.attributes('-topmost', True)
         self.root.after(3000, self.keep_top)
+        if self.log: self.log.sample()
 
     # what the person does
     def drag(self, w, click):
