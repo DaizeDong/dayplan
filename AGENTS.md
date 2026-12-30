@@ -10,7 +10,7 @@ Read `README.md`, `PLUGINS.md`, `dayplan.py`, `core/`, `sources/command.py`, `ru
 
 Treat `PLUGINS.md` as the public guide for all four plugin contracts. A person with private readers must be able to attach them without reading core code. Keep private readers, outside tools, keys and personal state out of this repository. Change core code only for a clear bug and keep the fix small.
 
-Keep Python dependencies in the standard library. Keep examples and fixtures made up. Add new fixtures to `tools/make_fixtures.py` and `.dataclass.json`. The generator must reproduce their bytes exactly.
+Keep Python dependencies in the standard library. Only `phone/` needs one more, `cryptography`. Keep examples and fixtures made up. Add new fixtures to `tools/make_fixtures.py` and `.dataclass.json`. The generator must reproduce their bytes exactly.
 
 ## Write And Verify
 

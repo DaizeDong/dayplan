@@ -124,7 +124,7 @@ Which model: `"runner"` in `config.json`, one entry or a list tried in order.
 "runner": {"use": "command", "argv": ["my-llm", "--json"]}
 ```
 
-Shipped sources: `claude_sessions` (what you type in Claude Code windows, and what each window concluded), `gmail`, `telegram`, `mstodo`, `reminders_github`, `github_notifications`, `android_phone` (texts and calls), `android_calendar` (the phone's own calendar, repeating events expanded), `money` (books the money ledger once a day, reads the pulled sources, and reports payments that fall due), `android_screen` (when the phone was put down and picked up, a guess at sleep), `android_notifications` (what is in the notification shade right now, a net under apps without a reader of their own), `openreview`, `health_connect`, `folder`, and `command` for any program.
+Shipped sources: `claude_sessions` (what you type in Claude Code windows, and what each window concluded), `gmail`, `telegram`, `mstodo`, `reminders_github`, `github_notifications`, `android_phone` (texts and calls), `android_calendar` (the phone's own calendar, repeating events expanded), `money` (books the money ledger once a day, reads the pulled sources, and reports payments that fall due), `android_screen` (when the phone was put down and picked up, a guess at sleep), `android_notifications` (what is in the notification shade right now, a net under apps without a reader of their own), `phone_apps` (what apps on a Xiaomi phone keep only inside the phone), `openreview`, `health_connect`, `folder`, and `command` for any program.
 
 ## Private Readers
 
@@ -155,6 +155,7 @@ python -X utf8 exam/improve.py try "What changed" "why"
 - [docs/CODEX.md](docs/CODEX.md): a Codex-only setup, scheduled heartbeat, notifications and personal `AGENTS.md` instructions.
 - [docs/CLAUDE_CODE.md](docs/CLAUDE_CODE.md): the Claude Code hook and the `day` commands a session uses.
 - [docs/PANEL.md](docs/PANEL.md): the local panel, the overlay, and the board contract for agents.
+- [docs/PHONE.md](docs/PHONE.md): reading the apps of a Xiaomi phone at night, by cable or Wi-Fi, and how to add an app.
 - [docs/MONEY.md](docs/MONEY.md): the ledger kept from mail notices and pulled sources, whose money each entry is, read only exchange keys, the Plaid link page, and how to add a parser.
 - [examples/](examples): one commented plug-in of each kind, on made up data.
 - [ROADMAP.md](ROADMAP.md) and [CHANGELOG.md](CHANGELOG.md).

@@ -4,6 +4,7 @@
 
 ### Added
 
+- `phone_apps`: apps on a Xiaomi phone whose data lives only inside the phone, read at night through the phone's own backup service. `docs/PHONE.md`.
 - `for-agent.md` and the command `for-agent`: what an agent can do before the person has to look. When a pass rewrote an item or has something to say, `core/handoff.py` asks a second, much shorter question about those items only. The first question keeps every word, so its answers stay what they were. For each step the model fills in the kind (read, look up, draft, pass to another window), what to do, which message it comes from, by when, and whether the person can only know after it what to do. A rule in the same file writes only those four kinds, drops every step the model marks as needing the person (sending, paying, signing in, signing, deciding, what only they know), cuts the sentence at the first act on the outside, and writes the same step from the same message once.
 - When the agent goes first, a line the pass just wrote on the person's list moves to `agent.md`, and the person hears the outcome instead of the task. When the second question fails, the pass goes on without it.
 - `exam/`: five more practice timelines. The steps handed to an agent are counted beside the load.

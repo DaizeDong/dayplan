@@ -124,7 +124,7 @@ python -X utf8 tests/run_demo.py codex                            用一个虚�
 "runner": {"use": "command", "argv": ["my-llm", "--json"]}
 ```
 
-自带的信息源：`claude_sessions`（你在 Claude Code 各窗口里打的话，和每个窗口最后的结论）、`gmail`、`telegram`、`mstodo`、`reminders_github`、`github_notifications`、`android_phone`（短信和通话）、`money`（每天记一次账、读一遍直接接入的来源，并报出快到期要付的钱）、`android_calendar`（手机自带的日历，重复的安排会展开）、`android_screen`（几点放下手机、几点拿起，用来估计作息）、`openreview`、`health_connect`、`folder`，以及接任意程序的 `command`。
+自带的信息源：`claude_sessions`（你在 Claude Code 各窗口里打的话，和每个窗口最后的结论）、`gmail`、`telegram`、`mstodo`、`reminders_github`、`github_notifications`、`android_phone`（短信和通话）、`money`（每天记一次账、读一遍直接接入的来源，并报出快到期要付的钱）、`android_calendar`（手机自带的日历，重复的安排会展开）、`android_screen`（几点放下手机、几点拿起，用来估计作息）、`phone_apps`（小米手机上只存在应用里的数据）、`openreview`、`health_connect`、`folder`，以及接任意程序的 `command`。
 
 ## 私有读取器
 
@@ -155,6 +155,7 @@ python -X utf8 exam/improve.py try "改了什么" "为什么"
 - [docs/CODEX.md](docs/CODEX.md)：只用 Codex 的配置方法、定时心跳、通知方式和个人 `AGENTS.md` 指令。
 - [docs/CLAUDE_CODE.md](docs/CLAUDE_CODE.md)：Claude Code 的钩子，以及会话用的 `day` 命令。
 - [docs/PANEL.md](docs/PANEL.md)：本机面板、悬浮条，以及 agent 往面板上报的约定。
+- [docs/PHONE.md](docs/PHONE.md)：夜里通过数据线或无线读取小米手机里的应用，以及怎么加一个应用。
 - [docs/MONEY.md](docs/MONEY.md)：从邮件通知和直接接入的来源记的账本、每笔钱归谁、交易所只读密钥、Plaid 连接页，以及怎么加一家机构的解析。
 - [examples/](examples)：每种插件一个带注释的例子，数据都是编的。
 - [ROADMAP.md](ROADMAP.md) 和 [CHANGELOG.md](CHANGELOG.md)。
