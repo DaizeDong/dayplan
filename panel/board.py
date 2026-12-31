@@ -3,13 +3,15 @@ command can take part. One session, the hub, keeps the first two current; docs/P
 
     sessions.json   {"stamp", "sessions": [{"name", "where", "state"}]}     what runs where
     hub.json        {"doing": [["what", "now"]], "notes": {"<session>": "one line"}}
-    outbox.jsonl    {"id", "at", "to", "text"}                              written by the panel, one request per line
+    outbox.jsonl    {"id", "at", "to", "text"}                              written by the panel, one request per line;
+                    with "kind": "watch" it is something a session waited for (core/watch.py), not the person's word
     replies.jsonl   {"at", "re", "from", "text", "state"}                   written by agents, state routed or answered
 """
 import argparse, collections, datetime as dt, json, pathlib, re, secrets, sys, time
 
 from core.day import save_text
 
+HELD = 600      # seconds a watch waits for its own session before the hub gets it
 RANK = {'requires_action': 0, 'working': 1, 'shell': 1, 'idle': 2, 'offline': 4}      # anything unknown sits before offline
 SHOWN = 30
 
@@ -43,10 +45,10 @@ def append(home, name, row):
 def stamp(): return f'{dt.datetime.now():%Y-%m-%d %H:%M}'
 
 
-def say(home, to, text):
+def say(home, to, text, **more):
     """Leave a request for a session, or for the hub. Returns its id."""
     now = dt.datetime.now().replace(microsecond=0)
-    row = {'id': f'{now:%m%d-%H%M%S}-{secrets.token_hex(2)}', 'at': now.isoformat(), 'to': to, 'text': text}
+    row = {'id': f'{now:%m%d-%H%M%S}-{secrets.token_hex(2)}', 'at': now.isoformat(), 'to': to, 'text': text, **more}
     append(home, 'outbox.jsonl', row)
     return row['id']
 
@@ -56,6 +58,13 @@ def requests(home):
     by = collections.defaultdict(list)
     for r in rows(home, 'replies.jsonl'): by[r.get('re')].append(r)
     return [{**q, 'replies': by[q['id']]} for q in rows(home, 'outbox.jsonl') if q.get('id')]
+
+
+def pending(home, to=None):
+    """Requests nobody has replied to: those for one session, or all but the watches whose own session may still take them."""
+    late = (dt.datetime.now() - dt.timedelta(seconds=HELD)).isoformat()
+    return [q for q in requests(home) if not q.pop('replies') and
+            (q['to'] == to if to else q.get('kind') != 'watch' or q['to'] == 'hub' or q['at'] < late)]
 
 
 def board_state(home, cfg):
@@ -133,8 +142,9 @@ def cli(argv, home, cfg):
     a.add_argument('--doing', type=pair, action='append', default=[], metavar='WHAT=NOW', help='replaces all rows of the hub')
     a.add_argument('--gone', action='append', default=[], metavar='NAME')
     sub.add_parser('import', help='replace the session list with `name | where | state` lines from standard input').add_argument('--stamp')
-    sub.add_parser('outbox', help='requests nobody has replied to, one JSON object per line')
-    sub.add_parser('wait', help='block until a request is pending, print it and exit: lets a hub sleep instead of polling').add_argument('--timeout', type=float, help='seconds; exit code 3 when nothing came')
+    a = sub.add_parser('outbox', help='requests nobody has replied to, one JSON object per line'); a.add_argument('--to', metavar='NAME', help='only those for this session')
+    a = sub.add_parser('wait', help='block until a request is pending, print it and exit: lets a session sleep instead of polling'); a.add_argument('--to', metavar='NAME', help='only those for this session')
+    a.add_argument('--timeout', type=float, help='seconds; exit code 3 when nothing came')
     a = sub.add_parser('reply', help='answer a request, or say where it went')
     a.add_argument('--id', required=True); a.add_argument('--from', required=True, dest='who'); a.add_argument('--text', required=True)
     a.add_argument('--state', choices=('routed', 'answered'), default='answered')
@@ -163,16 +173,15 @@ def cli(argv, home, cfg):
         for q in found: print(json.dumps(q, ensure_ascii=False))
     elif o.verb == 'import': print(f'{replace(home, sys.stdin.read(), o.stamp)} 个会话')
     elif o.verb == 'outbox':
-        for q in requests(home):
-            if not q.pop('replies'): print(json.dumps(q, ensure_ascii=False))
+        for q in pending(home, o.to): print(json.dumps(q, ensure_ascii=False))
     elif o.verb == 'wait':
         end = time.time() + o.timeout if o.timeout else None
         while True:
-            pending = [q for q in requests(home) if not q['replies']]
-            if pending: break
+            found = pending(home, o.to)
+            if found: break
             if end and time.time() > end: raise SystemExit(3)
             time.sleep(1)
-        for q in pending: q.pop('replies'); print(json.dumps(q, ensure_ascii=False))
+        for q in found: print(json.dumps(q, ensure_ascii=False))
     elif o.verb == 'reply':
         if not any(q['id'] == o.id for q in requests(home)): raise SystemExit(f'没有编号是 {o.id} 的留言')
         append(home, 'replies.jsonl', {'at': dt.datetime.now().replace(microsecond=0).isoformat(), 're': o.id, 'from': o.who, 'text': o.text, 'state': o.state})

@@ -5,7 +5,7 @@ config: python (one that has telethon), session (a logged-in .session file), api
 """
 import datetime as dt, json, os, pathlib, subprocess, sys, time
 
-TITLE = 'Telegram'
+TITLE, WATCH_EVERY = 'Telegram', 300
 NEEDS = 'a Python with telethon, a logged-in session file, API id and hash'
 
 
@@ -15,14 +15,21 @@ def need(cfg, name):
     return p
 
 
-def collect(since, cfg, ctx):
+def read(since, cfg, ctx, who=''):
+    """Rows of chats. `who`: part of a chat's name."""
     python, session = need(cfg, 'python'), need(cfg, 'session')
     # Secrets go through the child's environment, never its command line.
     env = {**os.environ, 'TELEGRAM_API_ID': ctx.secret(cfg['api_id']), 'TELEGRAM_API_HASH': ctx.secret(cfg['api_hash'])}
-    given = json.dumps({'since': since, 'session': str(session), 'keep': cfg.get('keep', [])})
+    given = json.dumps({'since': since, 'session': str(session), 'keep': cfg.get('keep', []), 'who': who})
     r = subprocess.run([str(python), '-X', 'utf8', __file__, given], env=env, capture_output=True, text=True, encoding='utf-8', timeout=100)
     if r.returncode: raise RuntimeError(((r.stderr or r.stdout).strip().splitlines() or ['Telegram 没读到'])[-1][:160])
-    return ctx.chat_text([tuple(json.loads(x)) for x in r.stdout.split('\n') if x.strip()], cap=900), time.time()
+    return [tuple(json.loads(x)) for x in r.stdout.split('\n') if x.strip()]
+
+
+def collect(since, cfg, ctx): return ctx.chat_text(read(since, cfg, ctx), cap=900), time.time()
+
+
+def newer(since, cfg, ctx, who): return read(since, cfg, ctx, who)
 
 
 def shown(m):
@@ -50,6 +57,7 @@ def child(given):
             if d.date and d.date < start:
                 if d.pinned: continue
                 break
+            if given['who'] not in d.name: continue
             e = d.entity
             keep = not e.bot and e.id != 777000 if isinstance(e, User) else getattr(e, 'creator', False) or e.id in given['keep']    # 777000 sends login codes
             if keep: todo.append((d.name, e))

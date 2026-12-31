@@ -13,6 +13,7 @@ against that person's rules, and change the list.
     python -X utf8 dayplan.py panel --open            the local panel: today, every list, the sessions, the news
     python -X utf8 dayplan.py overlay                 the small always-on-top strip with the current item
     python -X utf8 dayplan.py board ...               what agents write for the panel and read from it (docs/PANEL.md)
+    python -X utf8 dayplan.py watch ...               wake a session when somebody answers or something arrives (docs/PANEL.md)
     python -X utf8 dayplan.py hook                    the Claude Code UserPromptSubmit hook (docs/CLAUDE_CODE.md)
     python -X utf8 dayplan.py money sync              pull money movements from the configured sources into a local ledger (docs/MONEY.md)
 
@@ -186,9 +187,9 @@ def main():
     a.add_argument('arg', nargs='?', help='the text for add, the item number for start/done/drop/open, days for show, minutes for later')
     a.add_argument('--by', help='HH:MM'); a.add_argument('--done-when')
     sub.add_parser('do', help='run one of your own actions; alone, list them')
-    for c in ('panel', 'overlay', 'board', 'hook', 'money'): sub.add_parser(c, add_help=False).add_argument('rest', nargs=argparse.REMAINDER)
+    for c in ('panel', 'overlay', 'board', 'watch', 'hook', 'money'): sub.add_parser(c, add_help=False).add_argument('rest', nargs=argparse.REMAINDER)
     o, extra = ap.parse_known_args()      # REMAINDER takes no leading option, so the parts' own options arrive here
-    if o.c in ('panel', 'overlay', 'board', 'hook', 'money'): o.rest = extra + o.rest
+    if o.c in ('panel', 'overlay', 'board', 'watch', 'hook', 'money'): o.rest = extra + o.rest
     elif extra: ap.error('unrecognized arguments: ' + ' '.join(extra))
     home = find_home(o.home); cfg = read(home / 'config.json', None)
     if cfg is None:
@@ -212,6 +213,9 @@ def main():
     elif o.c == 'board':
         from panel import board
         board.cli(o.rest, home, cfg)
+    elif o.c == 'watch':
+        from core import watch
+        watch.cli(o.rest, home, cfg)
     elif o.c == 'overlay':
         from overlay import overlay
         overlay.main(o.rest, home, cfg)

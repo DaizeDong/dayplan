@@ -239,4 +239,5 @@ def main(argv, home, cfg):
     switch.off(home).unlink(missing_ok=True)      # starting it is asking for it
     one = switch.claim(home)      # held until the program ends
     if one is None: print('悬浮窗已经开着了'); return
+    switch.spawn(home, ['panel'], home / 'panel.log')      # it also looks at the watches; one that runs already stays
     App(home, cfg).run()

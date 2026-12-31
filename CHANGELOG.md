@@ -4,6 +4,9 @@
 
 ### Added
 
+- `watch`: a session names whom or what it waits for and is woken with their words when they come, or told when the time is up. The panel looks once a minute without a model. `newer` in a source makes it one that can be watched: Gmail and Telegram have it. `docs/PANEL.md`.
+- `board wait --to` and `board outbox --to`: only the requests for one session.
+- The strip on the desktop starts the panel in the background, so watches go on after a restart of the computer.
 - `window_log` in `config.json`: the strip on the desktop also notes which window was in front and for how long, in a file on this computer. Off by default; private browser windows keep no title.
 - `one_at_a_time` in `config.json`: the strip on the desktop and the reminder in the chat show one unfinished item, the next one due, and the following one after it is done. The panel still lists the whole day.
 - `do`: runs your own actions, one Python file each in `<your folder>/actions/`. `do` alone lists them.

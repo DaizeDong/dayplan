@@ -288,6 +288,9 @@ function progress() {
       asks.length ? [asks.slice(0, SHOWN).map(askRow), asks.length > SHOWN && fold('asks', '后面还有', asks.length - SHOWN, false, asks.slice(SHOWN).map(askRow))]
         : h('div', {class: 'empty'}, '现在没有要你回的')),
     made.length > 0 && fold('settled', '替你定了的，可以推翻', made.length, false, made.map(settledRow)),
+    p.watches.length > 0 && fold('watches', '在替你等的，来了会自动接着办', p.watches.length, false, p.watches.map(w => h('div', {class: 'row'}, h('div', {class: 'body'},
+      h('div', null, h('span', {class: 'title'}, w.title), h('span', {class: 'faint'}, `　等到 ${stampOf(w.until)}`)),
+      h('div', {class: 'dim'}, '来了就：' + w.then), w.error && h('div', {class: 'late'}, '现在读不到：' + w.error))))),
     !p.tasks.length && h('div', {class: 'empty'}, '还没有会话报过工作包'),
     [...groups].map(([name, ts]) => {
       const rest = ts.filter(t => !yours(t)).sort((a, b) => rank(a) - rank(b)), done = rest.filter(t => t.state === 'done');

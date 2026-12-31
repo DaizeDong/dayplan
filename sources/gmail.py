@@ -3,10 +3,10 @@
 Mail from a person, and sent mail, carry the start of their text; bulk mail is one subject line.
 config: user, password (secret ref, an app password), noise (regex on subject or sender: left out).
 """
-import collections, email, html, imaplib, re
+import collections, contextlib, email, email.utils, html, imaplib, re
 from email.header import decode_header, make_header
 
-TITLE = 'Gmail'
+TITLE, WATCH_EVERY = 'Gmail', 300
 NEEDS = 'address, app password'
 NOISE = r'(?i)verification code|验证码|newsletter|unsubscribe'
 ROBOT = re.compile(r'(?i)no.?reply|do.?not.?reply|notification|system@|mailer-daemon')
@@ -53,8 +53,9 @@ def own_text(h, raw):
     return (t[:cut.start()] if cut else t).strip()
 
 
-def collect(since, cfg, ctx):
-    noise = re.compile(cfg.get('noise') or NOISE)
+@contextlib.contextmanager
+def opened(cfg, ctx):
+    """The box with all mail, opened for reading."""
     m = imaplib.IMAP4_SSL('imap.gmail.com', 993, timeout=25)
     try:
         m.login(cfg['user'], ctx.secret(cfg['password']))
@@ -63,6 +64,28 @@ def collect(since, cfg, ctx):
     try:
         everything = next(x for x in m.list()[1] if b'\\All' in x).decode()
         m.select(re.search(r'"/" (.+)$', everything).group(1), readonly=True)
+        yield m
+    finally:
+        m.logout()
+
+
+def newer(since, cfg, ctx, who):
+    """Mail from one sender: an address, a domain or a name."""
+    who = re.sub(r'[^\w@.\- ]', '', who)
+    with opened(cfg, ctx) as m:
+        ids = m.uid('SEARCH', 'X-GM-RAW', f'"after:{int(since)} -from:me from:({who})"')[1][0].split()[-20:]
+        out = []
+        for uid, _, h in fetch_headers(m, ids):
+            got = m.uid('FETCH', uid, '(BODY.PEEK[TEXT]<0.4096>)')[1]
+            text = own_text(h, next((x[1] for x in got if isinstance(x, tuple)), b''))
+            at = email.utils.parsedate_to_datetime(h['Date']).timestamp()
+            out.append(('dm', header(h, 'Subject')[:120], at, False, header(h, 'From')[:60], text))
+        return out
+
+
+def collect(since, cfg, ctx):
+    noise = re.compile(cfg.get('noise') or NOISE)
+    with opened(cfg, ctx) as m:
         search = lambda q: m.uid('SEARCH', 'X-GM-RAW', f'"after:{int(since)} {q}"')[1][0].split()
         seen, left = collections.OrderedDict(), BODIES
 
@@ -94,6 +117,4 @@ def collect(since, cfg, ctx):
         for n, line, personal in reversed(list(seen.values())):      # newest first for the body limit
             texts = [snippet(uid, h) for uid, h in reversed(personal[-3:])]
             out.append((f'{line}（{n} 封）' if n > 1 else line) + ''.join(reversed(texts)))
-    finally:
-        m.logout()
     return '\n'.join(out[::-1] + sent[::-1])

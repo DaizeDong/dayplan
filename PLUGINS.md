@@ -33,6 +33,13 @@ One file. Three names and one function.
 | `EVERY` | no | Least seconds between two reads, for a service that minds being read often |
 | `collect(since, cfg, ctx)` | yes | Returns what is new |
 
+Two more names make a source one that can be waited on (`docs/PANEL.md`, "Waiting For Somebody Or Something"):
+
+| Name | Meaning |
+|---|---|
+| `newer(since, cfg, ctx, who)` | The chat rows after `since` of the chats or senders whose name contains `who`. Rows as in `ctx.chat_text`. It runs every minute, so it must read only what it needs. Raise when the place cannot be read: an empty list means that nobody wrote |
+| `WATCH_EVERY` | Least seconds between two calls of `newer`. Default: every round |
+
 Arguments of `collect`:
 
 | Argument | Meaning |

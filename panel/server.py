@@ -12,6 +12,7 @@ import hashlib, argparse, datetime as dt, http.client, http.server, json, os, pa
 from core.day import STATES, WEEK, Days, save_text
 from money import ledger
 from overlay import switch
+from core import watch
 from panel import board, progress
 
 HERE = pathlib.Path(__file__).resolve().parent
@@ -70,9 +71,9 @@ class Panel:
             return {'stamp': '', 'counts': {}, 'waiting': [], 'groups': [], 'hub': [], 'requests': [], 'error': f'会话数据读不出来：{type(e).__name__} {str(e)[:80]}'}
 
     def progress(self):
-        try: return progress.view(self.home, self.cfg)
+        try: return {**progress.view(self.home, self.cfg), 'watches': watch.view(self.home)}
         except Exception as e:
-            return {'tasks': [], 'feed': [], 'remotes': [], 'scores': [], 'error': f'进度读不出来：{type(e).__name__} {str(e)[:120]}'}
+            return {'tasks': [], 'feed': [], 'remotes': [], 'scores': [], 'watches': [], 'error': f'进度读不出来：{type(e).__name__} {str(e)[:120]}'}
 
     def money(self, now):
         """The money tab, or an empty one that says what is wrong: a bad rule file must not take the plan down with it."""
@@ -256,7 +257,7 @@ def main(argv, home, cfg):
         print(f'面板已经开着：{url}'); srv = None
     if o.open: show(url)
     if not srv: return
-    progress.watch(home, cfg)
+    progress.watch(home, cfg); watch.start(home)
     print(f'面板：{url}（按 Ctrl+C 关掉）', flush=True)
     try: srv.serve_forever()
     except KeyboardInterrupt: pass

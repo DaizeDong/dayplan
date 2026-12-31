@@ -1,7 +1,8 @@
 """The panel over a copy of the made-up profile: what it shows, what it changes, whom it refuses.
 Run: python -X utf8 tests/test_panel.py"""
-import contextlib, http.client, io, json, pathlib, shutil, sys, tempfile, threading
+import contextlib, http.client, io, json, pathlib, shutil, sys, tempfile, threading, time
 ROOT = pathlib.Path(__file__).resolve().parent.parent; sys.path.insert(0, str(ROOT))
+from core import watch
 from panel import board, progress, server
 
 tmp = pathlib.Path(tempfile.mkdtemp(prefix='dayplan-test-')); home = tmp / 'demo'; shutil.copytree(ROOT / 'profiles' / 'demo', home)
@@ -87,6 +88,25 @@ try:
     far.unlink(); progress.pull(home, cfg['board']['remote'][0]); p = state()['progress']
     assert p['tasks'][1]['title'] == '修门' and p['remotes'][0]['error'] == '还没有进度文件'
 
+    # a watch: it wakes its own session with the other person's words, once, and not while that person is still writing
+    (home / 'sources').mkdir(exist_ok=True); door = home / 'door.json'
+    (home / 'sources' / 'door.py').write_text("import json\nTITLE = NEEDS = 'x'\ndef collect(since, cfg, ctx): return ''\n"
+                                              "def newer(since, cfg, ctx, who): return [tuple(r) for r in json.load(open(cfg['file'], encoding='utf-8')) if r[2] > since and who in r[1]]\n", encoding='utf-8')
+    cfg['sources'] = [{'id': 'door', 'use': 'door', 'file': str(door)}]; t = time.time()
+    wait = lambda *a: watch.cli(['add', '--id', 'beans', '--source', 'door', '--who', 'Ana', '--then', '下单', '--to', 'shop till', '--until', '2099-01-02 22:00', *a], home, cfg)
+    with contextlib.redirect_stdout(io.StringIO()): wait()
+    change = lambda **new: watch.change(home, lambda all_: all_['beans'].update(new))
+    change(since=t - 900); door.write_text(json.dumps([['dm', 'Ana', t - 800, True, 'me', '有货吗'], ['dm', 'Ana', t - 5, False, 'Ana', '有']]), encoding='utf-8')
+    assert watch.check(home, cfg) == [] and state()['progress']['watches'][0]['then'] == '下单'
+    door.write_text(json.dumps([['dm', 'Ana', t - 800, True, 'me', '有货吗'], ['dm', 'Ana', t - 100, False, 'Ana', '有，12 块']]), encoding='utf-8')
+    assert len(watch.check(home, cfg)) == 1 and watch.check(home, cfg) == [] and state()['progress']['watches'] == []
+    hit = json.loads(run('outbox', '--to', 'shop till').splitlines()[-1])
+    assert hit['kind'] == 'watch' and '有，12 块' in hit['text'] and '下单' in hit['text'] and hit['id'] not in run('outbox')      # the hub does not get it as well
+    with contextlib.redirect_stdout(io.StringIO()): wait()
+    change(until=t - 1); assert '到点了还没等到' in watch.check(home, cfg)[0]
+    with contextlib.redirect_stdout(io.StringIO()): watch.cli(['add', '--id', 'beans', '--then', '开门', '--until', '2099-01-02 22:00'], home, cfg)
+    assert watch.check(home, cfg) == []; change(until=t - 1); assert '开门' in watch.check(home, cfg)[0]      # only the time
+
     # who is refused
     assert ask('/api/state', Host='evil.example')[0] == 403 and ask('/', Host=f'evil.example:{port}')[0] == 403
     assert ask('/api/day', {'op': 'rest', 'on': True}, **{'X-Dayplan': ''})[0] == 403
@@ -105,5 +125,5 @@ try:
     s = state(); assert s['day']['exists'] and [g['sessions'][0]['name'] for g in s['board']['groups']] == ['shop-ok']
     (home / 'money').mkdir(); (home / 'money' / 'owners.json').write_text('[{"owner": "mine"}]', encoding='utf-8')      # a bad rule file leaves the plan up too
     s = state(); assert s['day']['exists'] and 'owners.json' in s['money']['error']
-    print('ok: today, backlog, news, board, asks, refusals, review fixes, money')
+    print('ok: today, backlog, news, board, asks, watches, refusals, review fixes, money')
 finally: srv.shutdown(); srv.server_close(); shutil.rmtree(tmp, ignore_errors=True)
