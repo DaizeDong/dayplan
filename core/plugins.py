@@ -27,9 +27,11 @@ TEXT_CAP = 200
 URL = re.compile(r'https?://([^/\s]+)\S*')
 SECRET = re.compile(r'(?<![\w@.])(?=[^\s/]*\d)(?=[^\s/]*[A-Za-z])[A-Za-z0-9_\-!@#$%^&*+=.]{12,}(?![\w])|(?<!\d)(?:\d[ -]?){13,19}(?!\d)|(?<![\d.])\d{6}(?![\d.])')
 
+NAMED = re.compile(r'((?:密码|口令|蜜|password|passwd|pwd)\s*[:：=]\s*)\S+', re.I)      # whatever its shape, when it is called one
+
 
 def mask(t, cap=TEXT_CAP):
-    t = re.sub(r'\s+', ' ', t or '')
+    t = NAMED.sub(r'\1[略]', re.sub(r'\s+', ' ', t or ''))
     return SECRET.sub('[略]', URL.sub(r'[链接 \1]', t))[:cap]
 
 

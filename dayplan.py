@@ -188,7 +188,7 @@ def main():
     a = sub.add_parser('day'); a.add_argument('verb', choices=('show', 'add', 'start', 'done', 'drop', 'open', 'rest', 'unrest', 'later', 'off', 'on'))
     a.add_argument('arg', nargs='?', help='the text for add, the item number for start/done/drop/open, days for show, minutes for later')
     a.add_argument('--by', help='HH:MM'); a.add_argument('--done-when')
-    sub.add_parser('ready', help='what something still waits for').add_argument('words', nargs='*')
+    a = sub.add_parser('ready', help='what something still waits for'); a.add_argument('words', nargs='*'); a.add_argument('--lost', action='store_true', help='what was begun in a chat and never reached a list')
     sub.add_parser('do', help='run one of your own actions; alone, list them')
     for c in ('panel', 'overlay', 'board', 'watch', 'hook', 'money'): sub.add_parser(c, add_help=False).add_argument('rest', nargs=argparse.REMAINDER)
     o, extra = ap.parse_known_args()      # REMAINDER takes no leading option, so the parts' own options arrive here
@@ -207,7 +207,7 @@ def main():
     elif o.c == 'sync': sync(home, cfg)
     elif o.c == 'beat': beat(home, cfg)
     elif o.c == 'doctor': doctor(home, cfg)
-    elif o.c == 'ready': ready.cli(o.words, home, cfg)
+    elif o.c == 'ready': ready.cli(['--lost'] if o.lost else o.words, home, cfg)
     elif o.c == 'day':
         from core import day
         day.cli(o, home, cfg)

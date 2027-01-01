@@ -5,6 +5,8 @@
 ### Added
 
 - `ready`: before the person is told to do something, a model looks back through old conversations and lists what the thing still waits for, each with the message that says so. It runs by itself for every item that enters a day plan. Needs a source with `chats` and `search`; `ready_to` in `config.json` names the session to wake. `core/ready.py`.
+- `ready --lost`, and by itself once a week: the other way round, what was begun in a chat and never reached a list. The session checks it first. `not_lost` in the source names chats to leave out.
+- A word that a chat calls a password is hidden from the model whatever its shape.
 - `watch`: a session names whom or what it waits for and is woken with their words when they come, or told when the time is up. The panel looks once a minute without a model. `newer` in a source makes it one that can be watched: Gmail and Telegram have it. `docs/PANEL.md`.
 - `board wait --to` and `board outbox --to`: only the requests for one session.
 - The strip on the desktop starts the panel in the background, so watches go on after a restart of the computer.

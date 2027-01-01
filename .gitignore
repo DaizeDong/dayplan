@@ -19,6 +19,7 @@ later.md
 for-agent.md
 threads.json
 ready.lock
+ready.week
 inbox/
 *.dpapi
 *.key
