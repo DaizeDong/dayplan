@@ -127,7 +127,7 @@ python -X utf8 tests/run_demo.py codex                            用一个虚�
 "runner": {"use": "command", "argv": ["my-llm", "--json"]}
 ```
 
-自带的信息源：`claude_sessions`（你在 Claude Code 各窗口里打的话，和每个窗口最后的结论）、`gmail`、`telegram`、`mstodo`、`reminders_github`、`github_notifications`、`android_phone`（短信和通话）、`money`（每天记一次账、读一遍直接接入的来源，并报出快到期要付的钱）、`android_calendar`（手机自带的日历，重复的安排会展开）、`android_screen`（几点放下手机、几点拿起，用来估计作息）、`phone_apps`（小米手机上只存在应用里的数据）、`steam`（这台电脑上玩过的游戏）、`openreview`、`health_connect`、`folder`，以及接任意程序的 `command`。
+自带的信息源：`claude_sessions`（你在 Claude Code 各窗口里打的话，和每个窗口最后的结论）、`gmail`、`telegram`、`mstodo`、`reminders`（这台电脑上 schedule-reminder 库里快到期的提醒）、`github_notifications`、`android_phone`（短信和通话）、`money`（每天记一次账、读一遍直接接入的来源，并报出快到期要付的钱）、`android_calendar`（手机自带的日历，重复的安排会展开）、`android_screen`（几点放下手机、几点拿起，用来估计作息）、`phone_apps`（小米手机上只存在应用里的数据）、`steam`（这台电脑上玩过的游戏）、`openreview`、`health_connect`、`folder`，以及接任意程序的 `command`。
 
 ## 私有读取器
 

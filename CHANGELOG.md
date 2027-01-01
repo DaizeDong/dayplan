@@ -20,6 +20,10 @@
 - `exam/`: five more practice timelines. The steps handed to an agent are counted beside the load.
 - The panel has a button, 桌面显示, that takes the strip off the desktop and puts it back. Before, a click on 退出 in the menu of the strip was final until the next login. The menu entry now says where to find the button.
 
+### Changed
+
+- `reminders` replaces `reminders_github`: it reads the schedule-reminder database on this computer instead of a nightly export on GitHub, and shows the local date. In `config.json` give `db` instead of `account` and `path`; `skip_sources` leaves out what a program wrote.
+
 ### Fixed
 
 - `phone_apps` reports what was read since the last time, not what was written since. An app is read at night, hours after its messages came, so they were all skipped.

@@ -33,10 +33,9 @@
   },
   {
    "id": "todo",
-   "use": "reminders_github",
+   "use": "reminders",
    "title": "Reminders, due within seven days",
-   "account": "example-user",
-   "path": "repos/example-user/reminders/contents/export/items.jsonl",
+   "db": "~/AppData/Local/schedule-reminder/store.sqlite3",
    "skip": "(?i)^promo:"
   },
   {
