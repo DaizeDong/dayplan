@@ -18,6 +18,7 @@ news.md
 later.md
 for-agent.md
 threads.json
+ready.lock
 inbox/
 *.dpapi
 *.key

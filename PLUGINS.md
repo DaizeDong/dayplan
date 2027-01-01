@@ -40,6 +40,13 @@ Two more names make a source one that can be waited on (`docs/PANEL.md`, "Waitin
 | `newer(since, cfg, ctx, who)` | The chat rows after `since` of the chats or senders whose name contains `who`. Rows as in `ctx.chat_text`. It runs every minute, so it must read only what it needs. Raise when the place cannot be read: an empty list means that nobody wrote |
 | `WATCH_EVERY` | Least seconds between two calls of `newer`. Default: every round |
 
+Two more make a source one that can look back, for `dayplan.py ready`. The first such source in `config.json` is used:
+
+| Name | Meaning |
+|---|---|
+| `chats(start, end, cfg, ctx)` | The conversations of that time in which the person wrote too, newest first: `(application, chat, messages, last time)`. Use names a person would know, not numbers: the model picks from this list what to read |
+| `search(words, chat, start, end, cfg, ctx, last=20)` | The newest `last` messages, oldest first: `(number, time, "application chat", who, text)`. Every word has to fit, in the text or in a name. `chat` is part of a name, or empty |
+
 Arguments of `collect`:
 
 | Argument | Meaning |

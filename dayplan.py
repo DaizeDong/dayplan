@@ -10,6 +10,7 @@ against that person's rules, and change the list.
     python -X utf8 dayplan.py news                    what changed since this was last asked (for the chat session)
     python -X utf8 dayplan.py for-agent               what an agent can do before the person has to look, each step once
     python -X utf8 dayplan.py day add "text" --by 22:00   today's plan: add, start N, done N, drop N, show, rest
+    python -X utf8 dayplan.py ready "text"            look back before acting: what this still waits for (alone: every item of the plan)
     python -X utf8 dayplan.py panel --open            the local panel: today, every list, the sessions, the news
     python -X utf8 dayplan.py overlay                 the small always-on-top strip with the current item
     python -X utf8 dayplan.py board ...               what agents write for the panel and read from it (docs/PANEL.md)
@@ -24,7 +25,7 @@ contracts for adding a source, a model runner or an outside program.
 import argparse, concurrent.futures as cf, datetime as dt, json, os, pathlib, sys, time
 
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
-from core import plugins, reconcile, store      # noqa: E402
+from core import plugins, ready, reconcile, store      # noqa: E402
 
 CAP = 120_000      # characters of evidence in one pass; more waits for the next one
 LOCK_MIN = 20
@@ -125,6 +126,7 @@ def sync(home, cfg):
         to_inbox(home, collect(home, cfg))
         for line in judge(home, cfg): print(line)
     finally: lock.unlink(missing_ok=True)
+    ready.start(home, cfg)
 
 
 def beat(home, cfg):
@@ -186,6 +188,7 @@ def main():
     a = sub.add_parser('day'); a.add_argument('verb', choices=('show', 'add', 'start', 'done', 'drop', 'open', 'rest', 'unrest', 'later', 'off', 'on'))
     a.add_argument('arg', nargs='?', help='the text for add, the item number for start/done/drop/open, days for show, minutes for later')
     a.add_argument('--by', help='HH:MM'); a.add_argument('--done-when')
+    sub.add_parser('ready', help='what something still waits for').add_argument('words', nargs='*')
     sub.add_parser('do', help='run one of your own actions; alone, list them')
     for c in ('panel', 'overlay', 'board', 'watch', 'hook', 'money'): sub.add_parser(c, add_help=False).add_argument('rest', nargs=argparse.REMAINDER)
     o, extra = ap.parse_known_args()      # REMAINDER takes no leading option, so the parts' own options arrive here
@@ -204,6 +207,7 @@ def main():
     elif o.c == 'sync': sync(home, cfg)
     elif o.c == 'beat': beat(home, cfg)
     elif o.c == 'doctor': doctor(home, cfg)
+    elif o.c == 'ready': ready.cli(o.words, home, cfg)
     elif o.c == 'day':
         from core import day
         day.cli(o, home, cfg)

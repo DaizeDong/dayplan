@@ -51,9 +51,12 @@ def collect(since, cfg, ctx):
     reach.device(cfg)            # keeps the wireless way open; when the phone is out, what was read before is still reported
     a, b = cfg.get('quiet_hours') or (2, 14)
     if a <= dt.datetime.now().hour < b: start_reading(ctx)
-    floor, out = max(since, time.time() - 2 * 86400), cfg.get('keep_out', [])       # the last days at most, never the whole history
+    now = time.time(); floor, out, talk = max(since, now - 2 * 86400), cfg.get('keep_out', []), cfg.get('chats', [])
+    marks = lambda names: ','.join('?' * len(names))
+    # New is what was read since, not what was written since: an app is read hours after its messages came. Two weeks back at most, chats first.
     c = library.table()
-    rows = c.execute(f"SELECT app, chat, at, who, text FROM items WHERE at > ? AND app NOT IN ({','.join('?' * len(out))}) ORDER BY at DESC LIMIT 140", (floor, *out)).fetchall(); c.close()
-    chats = [('dm', f'{app}·{chat}', at, who == '我', who, text) for app, chat, at, who, text in reversed(rows) if app in cfg.get('chats', [])]
-    lines = [f'{dt.datetime.fromtimestamp(at):%m-%d %H:%M} {app}：{ctx.mask(text)}' for app, chat, at, who, text in rows if app not in cfg.get('chats', [])]
-    return '\n'.join(filter(None, [overdue(cfg), *health(cfg['health_csv'], floor), ctx.chat_text(chats) if chats else '', *lines])), time.time()
+    rows = c.execute(f'SELECT app, chat, at, who, text FROM items WHERE seen > ? AND at > ? AND app NOT IN ({marks(out)}) ORDER BY app IN ({marks(talk)}) DESC, at DESC LIMIT 200',
+                     (since, now - 14 * 86400, *out, *talk)).fetchall(); c.close()
+    chats = [('dm', f'{app}·{chat}', at, who == '我', who, text) for app, chat, at, who, text in reversed(rows) if app in talk]
+    lines = [f'{dt.datetime.fromtimestamp(at):%m-%d %H:%M} {app}：{ctx.mask(text)}' for app, chat, at, who, text in rows if app not in talk]
+    return '\n'.join(filter(None, [overdue(cfg), *health(cfg['health_csv'], floor), ctx.chat_text(chats) if chats else '', *lines])), now

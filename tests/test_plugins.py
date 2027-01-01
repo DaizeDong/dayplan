@@ -1,9 +1,10 @@
 """The plug-in contracts, without a model or any account: python -X utf8 tests/test_plugins.py"""
-import json, pathlib, shutil, sys, tempfile
+import json, pathlib, shutil, sys, tempfile, time
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT))
-from core import plugins, runner
+from core import plugins, ready, runner
+from core.day import Days
 
 home = pathlib.Path(tempfile.mkdtemp(prefix='dayplan-test-'))
 try:
@@ -55,4 +56,15 @@ try:
     assert '我：move the fence to Friday' in read() and not any(x in read() for x in ('hidden', 'agent', 'hunter2', '医院')), read()
     assert read(skip='gard') == read(skip=['one']) == ''
     print('ok: source in own folder, program as source, refusal, runner chain, notifier, typed lines only')
+
+    # 5. looking back before acting: a gap counts only with a message that was shown; an item is looked up once, a private one never
+    (home / 'sources' / 'old.py').write_text("def chats(*a): return [('chat', 'Chen', 2, 1893459600)]\n"
+                                             "def search(words, chat, *a, **k): return [(900, 1893459600, 'chat Chen', 'Chen', 'the lamp comes on Friday')]\n", encoding='utf-8')
+    (home / 'runners' / 'steps.py').write_text("import json\ndef ask(prompt, cfg):\n    if 'the lamp comes' not in prompt: return json.dumps({'look': [{'chat': 'chat「Chen」', 'days': 9}]})\n"
+                                               "    return json.dumps({'can': True, 'need': [{'what': 'lamp', 'now': 'not here', 'next': '', 'from': [0]}, {'what': 'made up', 'from': [7]}]})\n", encoding='utf-8')
+    cfg = {'data_dir': str(home / 'data'), 'sources': [{'id': 'old', 'use': 'old'}], 'runner': {'use': 'steps'}}
+    days = Days.of(cfg); days.add('send the box'); days.add('私事')
+    ready.run(home, cfg); got = days.plan()['items']
+    assert [x['what'] for x in got[0]['look']['need']] == ['lamp'] and got[0]['look']['can'] is False and 'Chen' in got[0]['look']['need'][0]['proof'], got
+    assert 'look' not in got[1] and not list(ready.due(days, time.time()))
 finally: shutil.rmtree(home, ignore_errors=True)

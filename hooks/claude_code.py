@@ -9,6 +9,7 @@ Any error lets the prompt through. DAYPLAN_TEST=1 never starts a sync and lets a
 """
 import datetime as dt, json, os, pathlib, subprocess, sys
 
+from core import ready
 from core.day import Days, WEEK, save_text
 
 DAYPLAN = pathlib.Path(__file__).resolve().parent.parent / 'dayplan.py'
@@ -103,6 +104,8 @@ def reminder(home, days, d, t, state, session, cmd):
     state['seen'] = seen; write_state(home, state)
     shown = "今天还没做完：" + "；".join(map(days.line, todo))
     out = [f"[每日计划] {shown}", "这次回复开头用一句话提醒用户，然后照常处理用户的消息。"]
+    if short := [f"「{i['text'].split('：')[0]}」" + "、".join(ready.lines(i['look'], proof=False)) for i in todo if (i.get('look') or {}).get('need') and i['look']['text'] == i['text']]:
+        out.append("这几件还不能照原样做，先别催他动手，要说就说差什么：" + "；".join(short))
     if late: out.append("已经过了时间的：" + "、".join(i['text'] for i in late) + "。平常地问一句做了没有，不追问原因，也不让用户熬夜补。")
     out.append(f"用户说开始做了：{cmd} start 编号；做完了：{cmd} done 编号；不做了：{cmd} drop 编号；加一件：{cmd} add \"任务\" --by 22:00")
     return shown, "\n".join(out)

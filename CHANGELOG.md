@@ -4,6 +4,7 @@
 
 ### Added
 
+- `ready`: before the person is told to do something, a model looks back through old conversations and lists what the thing still waits for, each with the message that says so. It runs by itself for every item that enters a day plan. Needs a source with `chats` and `search`; `ready_to` in `config.json` names the session to wake. `core/ready.py`.
 - `watch`: a session names whom or what it waits for and is woken with their words when they come, or told when the time is up. The panel looks once a minute without a model. `newer` in a source makes it one that can be watched: Gmail and Telegram have it. `docs/PANEL.md`.
 - `board wait --to` and `board outbox --to`: only the requests for one session.
 - The strip on the desktop starts the panel in the background, so watches go on after a restart of the computer.
@@ -19,6 +20,7 @@
 
 ### Fixed
 
+- `phone_apps` reports what was read since the last time, not what was written since. An app is read at night, hours after its messages came, so they were all skipped.
 - The `android_` sources fall back to the phone's Wi-Fi address, set as `wifi`, when no cable is in.
 - When an item gets a new date, the words that still tell the earlier one ("原定 03-05", "03-05 改到 03-09") are taken out of its line. An earlier date that is still a deadline stays.
 - A message from another session, or a timer listed under `not_typed` in `config.json`, no longer counts as the person speaking, so it does not use up their news.

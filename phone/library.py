@@ -140,7 +140,8 @@ def add(package, files):
     name, _, read = READERS[package]; c, now, n, fresh = table(), time.time(), 0, 0
     with c:
         for i, at, chat, who, text in read(files):
-            n += 1; fresh += c.execute('INSERT INTO items VALUES(?,?,?,?,?,?,?) ON CONFLICT(app, id) DO UPDATE SET at=excluded.at, chat=excluded.chat, text=excluded.text, seen=excluded.seen WHERE text<>excluded.text',
+            n += 1; fresh += c.execute('INSERT INTO items VALUES(?,?,?,?,?,?,?) ON CONFLICT(app, id) DO UPDATE SET at=excluded.at, chat=excluded.chat, who=excluded.who, text=excluded.text, '
+                               'seen=CASE WHEN text<>excluded.text THEN excluded.seen ELSE seen END WHERE text<>excluded.text OR chat<>excluded.chat OR who<>excluded.who',      # a better name is no news
                                        (name, i, at, chat, who, text, now)).rowcount
     c.close(); return n, fresh
 

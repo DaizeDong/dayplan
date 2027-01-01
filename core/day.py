@@ -157,7 +157,7 @@ class Days:
         return hit
 
     def update(self, n, d=None, **fields):
-        """Change text, by or done_when of item n."""
+        """Change text, by, done_when or look of item n."""
         with locked(self.root):
             p = self.plan(d)
             hit = next((i for i in p['items'] if i['n'] == n), None)
@@ -167,6 +167,7 @@ class Days:
                 hit['text'] = fields['text'].strip()
             if 'by' in fields: hit['by'] = clock(fields['by'])
             if 'done_when' in fields: hit['done_when'] = fields['done_when'] or None
+            if 'look' in fields: hit['look'] = fields['look']      # what it still waits for, core/ready.py
             self.save(p)
         return hit
 
@@ -228,6 +229,7 @@ class Days:
 
 def cli(o, home, cfg):
     """`dayplan.py day <verb>`: what a chat session runs to record what the person said."""
+    from . import ready
     days = Days.of(cfg); d = days.today()
     if o.verb in ('later', 'off', 'on'):      # how the chat hook behaves; kept in the person's folder, not with the lists
         f = pathlib.Path(home) / 'state.json'
@@ -240,7 +242,9 @@ def cli(o, home, cfg):
         for k in reversed(range(int(o.arg or 1))):
             x = d - dt.timedelta(days=k); p = days.load(x)
             print(f"{x} 周{WEEK[x.weekday()]}: " + ('没定计划' if p is None else '休息' if p.get('rest') and not days.open_items(p) else ''))
-            for i in days.ordered(p or {'day': str(x)}): print(f"  [{i['state']}] {days.line(i)}")
+            for i in days.ordered(p or {'day': str(x)}):
+                print(f"  [{i['state']}] {days.line(i)}")
+                if i['state'] == 'open' and (i.get('look') or {}).get('text') == i['text']: print(''.join(f'        {x}\n' for x in ready.lines(i['look'])), end='')
         return
     try:
         if o.verb == 'add': days.add(o.arg, o.by, o.done_when)
@@ -250,3 +254,4 @@ def cli(o, home, cfg):
             days.set_state(int(o.arg), {'start': 'doing', 'done': 'done', 'drop': 'dropped', 'open': 'open'}[o.verb])
     except (ValueError, KeyError, TimeoutError) as e: raise SystemExit(str(e.args[0]))
     for i in days.ordered(days.plan()): print(f"[{i['state']}] {days.line(i)}")
+    if o.verb == 'add': ready.start(home, cfg)
