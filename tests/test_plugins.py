@@ -57,6 +57,12 @@ try:
     assert read(skip='gard') == read(skip=['one']) == ''
     print('ok: source in own folder, program as source, refusal, runner chain, notifier, typed lines only')
 
+    # a forwarded mail keeps what it passes on; a quoted reply is dropped
+    import email
+    gmail = plugins.load('gmail', home); said = lambda subject, body: gmail.own_text(email.message_from_string(f'Subject: {subject}\nContent-Type: text/plain\n\n'), body.encode())
+    quoted = 'From: Chen <chen@example.com>\nDate: Monday\nSubject: Form\nTo: Lin\n\nDue on Friday.\n'
+    assert 'Due on Friday' in said('Fwd: Form', 'FYI\n\n-- \nLin\n\n---------- Forwarded message ---------\n' + quoted) and said('Re: Form', 'Done.\n\n' + quoted) == 'Done.'
+
     # 5. looking back before acting: a gap counts only with a message that was shown; an item is looked up once, a private one never
     (home / 'sources' / 'old.py').write_text("def chats(*a): return [('chat', 'Chen', 2, 1893459600)]\n"
                                              "def search(words, chat, *a, **k): return [(900, 1893459600, 'chat Chen', 'Chen', 'the lamp comes on Friday')]\n", encoding='utf-8')

@@ -13,6 +13,9 @@ ROBOT = re.compile(r'(?i)no.?reply|do.?not.?reply|notification|system@|mailer-da
 # Where the message's own words end: a quoted reply or a signature starts here.
 QUOTED = re.compile(r'(?m)^[ \t]*(?:On\b[^\n]{0,200}(?:\n[^\n]{0,200}){0,2}?\bwrote:[ \t]*$|在[^\n]{0,200}写道[:：]|-{2,} ?(?:Original Message|原始邮件)'
                     r'|_{10,}|(?:From|发件人)[:：][^\n]*\n(?:Sent|Date|发送时间|日期)[:：]|-- ?$|>)')
+# The header lines of a mail passed on inside another one.
+PASSED_ON = re.compile(r'(?m)^[ \t]*(?:From|发件人)[:：][^\n]*\n(?:(?:[^\n]*\S[^\n]*\n){0,3}?[ \t]*(?:Sent|Date|To|Cc|Subject|发送时间|日期|收件人|抄送|主题)[:：][^\n]*\n?)+')
+FORWARD = re.compile(r'(?i)\s*(?:fwd?|转发)[:：]')
 BODIES, SNIPPET = 40, 300
 
 
@@ -32,8 +35,17 @@ def fetch_headers(m, ids):
             yield uid and uid.group(1), x[0], email.message_from_bytes(x[1])
 
 
+def unquoted(t, forward):
+    """t up to the first quoted reply or signature. What a forward passes on is its content, so it stays."""
+    cut = QUOTED.search(t)
+    if not cut: return t
+    kept, head = t[:cut.start()], forward and PASSED_ON.search(t, cut.start())
+    if head: return kept + head[0].split('\n')[0] + '\n' + unquoted(t[head.end():], forward)
+    return kept if kept.strip() or not forward else unquoted(t[cut.end():], forward)
+
+
 def own_text(h, raw):
-    """The message's own words from the first 4 KB of its body."""
+    """The message's own words from the start of its body, and the mail it forwards."""
     head = ''.join(f'{k}: {h[k]}\n' for k in ('Content-Type', 'Content-Transfer-Encoding') if h[k])
     msg = email.message_from_bytes(head.encode('utf-8', 'replace') + b'\n' + raw)
     parts = [p for p in msg.walk() if not p.is_multipart() and p.get_content_maintype() == 'text']
@@ -49,8 +61,8 @@ def own_text(h, raw):
         t = re.sub(r'(?is)<(style|script|head)\b.*?(</\1>|\Z)|<blockquote.*|<[^>]*\Z', ' ', t)
         t = html.unescape(re.sub(r'<[^>]+>', ' ', re.sub(r'(?i)<br\s*/?>|</(p|div|tr)>', '\n', t)))
     t = t.replace('\r', '')
-    cut = QUOTED.search(t)
-    return (t[:cut.start()] if cut else t).strip()
+    forward = bool(FORWARD.match(header(h, 'Subject')) or re.search('(?i)forwarded message', t))
+    return unquoted(re.sub(r'(?m)^[ \t]*>+ ?', '', t) if forward else t, forward).strip()
 
 
 @contextlib.contextmanager

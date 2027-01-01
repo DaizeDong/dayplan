@@ -26,6 +26,7 @@
 
 ### Fixed
 
+- A forwarded mail keeps what it passes on. Everything below "Forwarded message" was taken for a quoted reply and dropped, so a deadline sent on by a colleague was never seen.
 - `phone_apps` reports what was read since the last time, not what was written since. An app is read at night, hours after its messages came, so they were all skipped.
 - The `android_` sources fall back to the phone's Wi-Fi address, set as `wifi`, when no cable is in.
 - When an item gets a new date, the words that still tell the earlier one ("原定 03-05", "03-05 改到 03-09") are taken out of its line. An earlier date that is still a deadline stays.
