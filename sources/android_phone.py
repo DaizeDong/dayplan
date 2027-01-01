@@ -18,13 +18,25 @@ def rows_of(text, fields):
         if m: yield ['' if x == 'NULL' else x for x in m.groups()]
 
 
+def long_texts(ask, since):
+    """MMS since a unix time, as (id, number, milliseconds, box, text). Long texts, group texts and many notices of firms come
+    this way and are not in the SMS table. The time is in seconds here, and 137 marks the sender."""
+    rows = ask('content://mms', ('_id', 'date', 'msg_box'), f'date>{int(since)}')
+    if not rows: return
+    words = collections.defaultdict(list)
+    for mid, text in ask('content://mms/part', ('mid', 'text'), f"mid>={min(int(r[0]) for r in rows)} AND ct='text/plain'"): words[mid].append(text)
+    for mid, at, box in rows:
+        sender = ask(f'content://mms/{mid}/addr', ('address', 'type'), 'type=137')
+        yield mid, sender[0][0] if sender and box != '2' else '', str(int(at) * 1000), box, ' '.join(words[mid]) or '（只有图片）'
+
+
 def collect(since, cfg, ctx):
     adb = pathlib.Path(cfg['adb']).expanduser() if cfg.get('adb') else None
     if not adb or not adb.exists(): raise RuntimeError('config.json 里手机的 adb 没写，或者那个位置不存在')
     serial, mask = ctx.phone(adb, cfg), ctx.mask
 
     def ask(uri, fields, where=''):
-        cmd = f'content query --uri {uri} --projection {":".join(fields)}' + (f' --where "{where}" --sort "date ASC"' if where else '')
+        cmd = f'content query --uri {uri} --projection {":".join(fields)}' + (f' --where "{where}"' if where else '')
         r = subprocess.run([str(adb), '-s', serial, 'shell', cmd], capture_output=True, text=True, encoding='utf-8', errors='replace', timeout=60)
         if r.returncode or 'Exception' in (r.stdout + r.stderr)[:400]: raise RuntimeError((r.stderr or r.stdout).strip()[:160] or '手机没有回应')
         return list(rows_of(r.stdout, fields))
@@ -34,7 +46,8 @@ def collect(since, cfg, ctx):
     names = {tail(n): w for w, n in ask('content://com.android.contacts/data/phones', ('display_name', 'data1')) if len(tail(n)) >= 7}
     who, at = lambda n: names.get(tail(n)), lambda ms: f'{dt.datetime.fromtimestamp(int(ms) / 1000):%m-%d %H:%M}'
     cut, known, other, codes = int(since * 1000), [], collections.OrderedDict(), 0
-    texts = ask('content://sms', ('address', 'date', 'type', 'body'), f'date>{cut}')
+    texts = ask('content://sms', ('address', 'date', 'type', 'body'), f'date>{cut}') + [r[1:] for r in long_texts(ask, since)]
+    texts.sort(key=lambda r: int(r[1]))
     for num, date, kind, body in texts:
         if CODE_SMS.search(body): codes += 1; continue
         t = f"{at(date)} {'我' if kind == '2' else '对方'}：{mask(body)}"
@@ -45,7 +58,7 @@ def collect(since, cfg, ctx):
     if codes: out.append(f'另有 {codes} 条验证码，没列')
     word = {'1': '接了', '2': '打出', '3': '没接到', '4': '语音留言', '5': '拒接', '6': '拦截', '7': '在别处接了'}
     calls, strange = [], collections.OrderedDict()
-    log = ask('content://call_log/calls', ('number', 'date', 'duration', 'type', 'transcription'), f'date>{cut}')
+    log = sorted(ask('content://call_log/calls', ('number', 'date', 'duration', 'type', 'transcription'), f'date>{cut}'), key=lambda r: int(r[1]))
     if not texts and not log: return ''
     for num, date, secs, kind, note in log:
         t = f"{at(date)} {word.get(kind, kind)}" + (f' {int(secs) // 60} 分 {int(secs) % 60} 秒' if secs not in ('', '0') else '') + (f'，留言：{mask(note)}' if note else '')

@@ -12,10 +12,10 @@ One file beside the lists, threads.json:
 
 The lists stay the truth about what is open. A line the person writes, edits or ticks by hand is picked up here.
 """
-import datetime as dt, difflib, json, pathlib
+import datetime as dt, difflib, json, pathlib, re
 
 from . import store
-from .day import read_text, save_text
+from .day import Days, read_text, save_text
 
 FILE = 'threads.json'
 KEEP_DAYS, FACTS, TOLD, LOOSE = 14, 8, 3, 40
@@ -26,6 +26,21 @@ def day_of(text, today):
     try: d = dt.datetime.strptime(f'{today.year}-{text[:5]}', '%Y-%m-%d').date()
     except ValueError: return None
     return min((d.replace(year=today.year + k) for k in (-1, 0, 1) if (d.month, d.day) != (2, 29)), key=lambda x: abs(x - today), default=d)
+
+
+DATED = re.compile(r'(?:约 )?\d\d-\d\d(?: (\d\d:\d\d))?(?: ?(前|后|起|那周起|到 \d\d-\d\d))?\s*')
+
+
+def ahead(root, days, now=None):
+    """What the person's own list holds for the coming days, soonest first: (date, 'HH:MM' or '', True when it is a deadline
+    and not an appointment, its title, the line). Overdue lines come too. What others have to do, and what merely begins on a date, is left out."""
+    now, out = now or dt.datetime.now(), []
+    for section, _, ticked, text in Days(root).backlog():
+        m = DATED.match(text)
+        if ticked or not m or '等别人' in section or m[2] in ('后', '起', '那周起'): continue
+        day = day_of(text.removeprefix('约 '), now.date())
+        if day and day <= now.date() + dt.timedelta(days=days): out.append((day, m[1] or '', not m[1] or m[2] == '前', text[m.end():].split('：')[0].strip(), text))
+    return sorted(out, key=lambda x: (x[0], x[1] or '24:00'))
 
 
 class Threads:

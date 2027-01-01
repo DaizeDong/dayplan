@@ -3,7 +3,7 @@ import datetime as dt, json, pathlib, shutil, sys, tempfile
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent; sys.path.insert(0, str(ROOT))
 from core import handoff, reconcile, runner
-from core.threads import Threads
+from core.threads import Threads, ahead
 
 data = pathlib.Path(tempfile.mkdtemp(prefix='dayplan-test-')); today = dt.date.today()
 day = lambda k: f'{today + dt.timedelta(days=k):%m-%d}'
@@ -64,5 +64,15 @@ try:
     said = judge({'ops': [add('N1', '看来信')], 'hand': [{'ref': 'N1', 'kind': 'read', 'do': '打开来信看说的是谁', 'from': f'{day(0)} 邮箱 物业', 'needs': '', 'first': True}],
                   'tell': [{'ref': 'N1', 'say': '去看来信', 'mine': True, 'loss': True}]})[1]
     assert said['now'] == [] and '打开来信看说的是谁' in said['agent'][0] and '看来信' in (data / 'agent.md').read_text(encoding='utf-8') and '看来信' not in backlog.read_text(encoding='utf-8')
+    # the days ahead: appointments and deadlines, overdue ones too, not what others do or what only begins then
+    kept = backlog.read_text(encoding='utf-8')
+    backlog.write_text(f'## 一、急\n- [ ] {day(2)} 14:00 看牙：带卡\n  - [ ] {day(1)} 前交表\n- [ ] {day(-1)} 还伞\n- [ ] {day(1)} 起每周四开会\n- [x] {day(1)} 办完的\n- [ ] {day(30)} 还早\n- [ ] 没日子\n\n## 二、等别人\n- [ ] {day(1)} 等回信\n', encoding='utf-8')
+    assert [x[1:4] for x in ahead(data, 7)] == [('', True, '还伞'), ('', True, '交表'), ('14:00', False, '看牙')]; backlog.write_text(kept, encoding='utf-8')
+    # what the person already had on their list stays there, also reworded; a clue that fits nothing is handed over to be looked up
+    hand = lambda ref, do: {'ref': ref, 'kind': 'check', 'do': do, 'from': f'{day(0)} 短信 阿木', 'needs': '', 'first': True}
+    said = judge({'ops': [{'op': 'update', 'ref': ref, 'text': f'{day(0)} 还书：带卡', 'why': 'x', 'evidence': 'x'}], 'hand': [hand(ref, '查几点关门')]})[1]
+    assert '查几点关门' in said['agent'][0] and '还书：带卡' in backlog.read_text(encoding='utf-8')
+    said = judge({'read': [{'fact': f'{day(0)} 短信 阿木：东西寄出了', 'refs': []}], 'hand': [hand('L1', '搜阿木，看寄的是什么')]})[1]
+    assert '搜阿木' in said['agent'][0] and '东西寄出了' in said['agent'][0]
     print('ok: loose leads, other names, closed and back, edited by hand, when to speak, broken answer, what an agent is handed')
 finally: shutil.rmtree(data, ignore_errors=True)

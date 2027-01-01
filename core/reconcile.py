@@ -164,11 +164,11 @@ def run(root, evidence, cfg=None, dry=False, home=None):
     if not isinstance(tell := answer.get('tell') or [], list): raise RuntimeError('模型的回答不是约定的格式')
     tell = [x for x in tell if isinstance(x, dict)]
     if dry: return [], {**speak(threads, tell, known), 'agent': []}, ops      # the second question is about lists that were changed
-    log = store.apply(root, ops, refs, after=after)
+    log = store.apply(root, ops, refs, after=after); before = set(threads.loose)
     remember(threads, [r for r in read if isinstance(r, dict)], known, after)
     threads.save()
     sayings = {x['ref']: [str(x.get('say') or '')] for x in tell if isinstance(known.get(x.get('ref')), dict) and worth(x, known[x['ref']], now, x['ref'] in after)}
     touched = {ref: known[ref] for ref in dict.fromkeys([*after, *sayings]) if isinstance(known.get(ref), dict)}
-    lines, handed, moved = handoff.run(threads.root, threads, touched, sayings, after, cfg, home)
+    lines, handed, moved = handoff.run(threads.root, threads, touched, sayings, after, cfg, home, [x for x in threads.loose if x not in before])
     said = {**speak(threads, tell, known, after, handed), 'agent': lines}; threads.save()
     return log + moved, said, ops

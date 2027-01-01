@@ -27,11 +27,14 @@ PROMPT = '''你在帮一个人的日程助手分活。助手刚看完一批新�
 - needs：这一步本身要对外发出、付钱、登录、签字、拍板，或者答案只有他自己知道（他做没做、去没去、想不想），就写是哪一种，那不是代理的事；都不要就留空。
 - first：他要不要动手，得等这一步办完才知道，写 true；他要做的已经清楚，代理只是帮着准备，写 false。
 
+最后可能有「对不上的线索」：看得出有人寄了东西给他、催他付钱或办事、等他、邀请他，却不知道是清单上哪件事的。每条这样的都填一条 check，ref 写 L 编号，do 写：在他以前的记录里搜哪几个词（人名、店名、单号、地址），看是哪件事，对上了改哪一条，对不上又要他办的就新增。群里闲聊、窗口的开发进度、他已经办了的不填。
+
 只输出 JSON，不要解释：
 {"hand": [{"ref": "B3", "kind": "read", "do": "", "from": "MM-DD HH:MM 来源 谁", "by": "", "needs": "", "first": false}]}
 '''
 KINDS = {'read': '读', 'check': '查', 'draft': '起草', 'pass': '转给窗口'}      # all an agent is ever handed
 PLACES = {'backlog': '要他办', 'agent': '代理的活', 'agenda': '开会要点', 'someday': '以后再说', 'hold': '待核实'}
+CLUE = re.compile('寄|快递|单号|发货|到货|取件|催|欠|逾期|到期|付款|账单|退款|邀请|共享|预约|报名|等他|等本人|答应|paid|balance|due|invite|ship', re.I)      # a clue worth the question when nothing else was touched
 OUTWARD = re.compile(r'(?:^|[，。；,;]\s*|[并再就]|然后|随后|最后|直接|[完好]后|之后)(?:[替帮]他)?'
                      r'(?:发给|发出|发送|发回|寄|回复|回信|回邮件|提交|上传|支?付(?!款?(?:记录|期限|方式|条件|比例|时间|账|截止|日|状态|金额|凭证|信息|要求|单))|转账(?!记录)|汇款|充值|下单|购买|买下|订下|签(?!证)|登录|授权|确认收|删)')
 
@@ -58,33 +61,37 @@ def where(root):
     return {(text := store.ITEM.match(line)[3]): (place(name, text), (name, line)) for name, line in store.view(root)[1].values()}
 
 
-def ask(root, threads, touched, sayings, cfg, home):
-    """The steps as the model gave them. touched: {reference: thread} of what this pass is about."""
+def ask(root, threads, touched, sayings, cfg, home, clues=()):
+    """The steps as the model gave them. touched: {reference: thread} of what this pass is about; clues: what it could not place."""
     at, facts, items = where(root), root / 'facts.md', []
     for ref, t in touched.items():
         items.append(f"{ref}（{at[t['line']][0] if t['line'] in at else '已结'}）. {t['line']}")
         items += ['    ' + x for x in (*threads.story(t), *('交给代理 ' + x for x in t.get('handed', ())), *('准备对他说 ' + x for x in sayings.get(ref, ())))]
     prompt = '\n\n'.join([PROMPT, f'## 现在\n{threads.now:%Y-%m-%d %H:%M}', '## 事实\n' + (facts.read_text(encoding='utf-8').strip() if facts.exists() else '（没有）'),
-                          '## 这次碰到的条目\n' + '\n'.join(items)])
+                          '## 这次碰到的条目\n' + ('\n'.join(items) or '（没有）')] + (['## 对不上的线索\n' + '\n'.join(f'L{n}. {x}' for n, x in enumerate(clues, 1))] if clues else []))
     steps = runner.as_json(runner.ask(prompt, cfg, home)).get('hand') or []
     return [x for x in steps if isinstance(x, dict)] if isinstance(steps, list) else []
 
 
-def run(root, threads, touched, sayings, written, cfg=None, home=None):
-    """(lines for the agent, {reference: whether the agent goes first}, lines for changes.md). A line this pass wrote into
-    the person's own columns moves to agent.md when the agent goes first; what stood there before stays. The lists were
-    changed already, so nothing that goes wrong in the question may stop the pass: the same messages would be judged again."""
-    if not touched: return [], {}, []
-    try: steps = ask(root, threads, touched, sayings, cfg, home)
+def run(root, threads, touched, sayings, written, cfg=None, home=None, clues=()):
+    """(lines for the agent, {reference: whether the agent goes first}, lines for changes.md). A line this pass added to
+    the person's own columns moves to agent.md when the agent goes first; what stood there before stays, also when this
+    pass reworded it, for the person looks there for what they have to do. The lists were changed already, so nothing that
+    goes wrong in the question may stop the pass: the same messages would be judged again."""
+    clues = [x for x in clues if CLUE.search(x)]
+    if not touched and not clues: return [], {}, []
+    try: steps = ask(root, threads, touched, sayings, cfg, home, clues)
     except Exception as e: print(f'代理能先办什么，这次没问成：{str(e)[:200]}', file=sys.stderr); return [], {}, []
     lines, handed, moves = [], {}, []
     for entry in steps:
         ref = str(entry.get('ref')); t = touched.get(ref)
+        if t is None and ref[:1] == 'L' and ref[1:].isdigit() and 0 < int(ref[1:]) <= len(clues) and entry.get('kind') == 'check' and (found := step(entry, {}, threads.now)):
+            lines.append(f'[{found[0]}] {found[1]}（来自 {found[2]}；对不上的线索：{clues[int(ref[1:]) - 1]}）'); continue
         if t is None or not (found := step(entry, t, threads.now)): continue
         kind, do, source = found; by = str(entry.get('by') or '').strip()
         lines.append(f"[{kind}] {do}（{f'最晚 {by}；' if by else ''}来自 {source}；清单上是「{store.title(t['line'])}」）")
         t['handed'] = (t.get('handed', []) + [f'{threads.now:%m-%d %H:%M}｜{kind}｜{do}｜{source}'])[-TOLD:]
         first = entry.get('first') is True; handed[ref] = handed.get(ref) or first
-        if first and ref in written and all(op['ref'] != ref for op in moves): moves.append({'op': 'move', 'ref': ref, 'to': 'agent', 'why': f'代理先办：{do}', 'evidence': source})
+        if first and ref in written and ref[:1] != store.LETTER['backlog'] and all(op['ref'] != ref for op in moves): moves.append({'op': 'move', 'ref': ref, 'to': 'agent', 'why': f'代理先办：{do}', 'evidence': source})
     at = where(root); mine = {op['ref']: at[line][1] for op in moves if (line := touched[op['ref']]['line']) in at and at[line][0] == PLACES['backlog']}
     return lines, handed, store.apply(root, [op for op in moves if op['ref'] in mine], mine) if mine else []

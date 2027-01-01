@@ -29,10 +29,12 @@ SECRET = re.compile(r'(?<![\w@.])(?=[^\s/]*\d)(?=[^\s/]*[A-Za-z])[A-Za-z0-9_\-!@
 
 NAMED = re.compile(r'((?:密码|口令|蜜|password|passwd|pwd)\s*[:：=]\s*)\S+', re.I)      # whatever its shape, when it is called one
 
+PARCEL = re.compile(r'(?<![A-Za-z\d])((?:SF|YT|JT|JD|ZTO|STO|DPK)[A-Z]{0,2}\d{9,15}|1Z[A-Z\d]{16})(?![A-Za-z\d])')      # looks like a secret, but tells which parcel is on its way
+
 
 def mask(t, cap=TEXT_CAP):
-    t = NAMED.sub(r'\1[略]', re.sub(r'\s+', ' ', t or ''))
-    return SECRET.sub('[略]', URL.sub(r'[链接 \1]', t))[:cap]
+    t = URL.sub(r'[链接 \1]', NAMED.sub(r'\1[略]', re.sub(r'\s+', ' ', t or '')))
+    return ''.join(part if k % 2 else SECRET.sub('[略]', part) for k, part in enumerate(PARCEL.split(t)))[:cap]
 
 
 def chat_text(rows, dm_cap=260, room_cap=60, cap=TEXT_CAP):

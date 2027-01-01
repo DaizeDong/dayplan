@@ -4,6 +4,8 @@
 
 ### Added
 
+- `day ahead [days]`: what the list holds for the coming days, soonest first, appointments and deadlines apart.
+- A clue that fits no item is handed to an agent to be looked up in old conversations, when it speaks of a parcel, a bill, a reply that is waited for or an invitation.
 - `ready`: before the person is told to do something, a model looks back through old conversations and lists what the thing still waits for, each with the message that says so. It runs by itself for every item that enters a day plan. Needs a source with `chats` and `search`; `ready_to` in `config.json` names the session to wake. `core/ready.py`.
 - `ready --lost`, and by itself once a week: the other way round, what was begun in a chat and never reached a list. The session checks it first. `not_lost` in the source names chats to leave out.
 - A word that a chat calls a password is hidden from the model whatever its shape.
@@ -26,6 +28,9 @@
 
 ### Fixed
 
+- `android_phone` reads picture messages too. Long texts and many notices of firms arrive as MMS and were never seen.
+- What already stood on the list stays there when an agent can prepare something. A line that a pass had only reworded was moved to `agent.md`, out of sight.
+- The number of a parcel is no longer hidden from the model as if it were a secret.
 - `phone_apps` reads big apps over Wi-Fi again. The backup service stops after five minutes, and pictures and films were sent along only to be dropped on the computer. The phone now sends just the files that are wanted, packed. An export that was cut off between two files no longer passes for a whole one.
 - A forwarded mail keeps what it passes on. Everything below "Forwarded message" was taken for a quoted reply and dropped, so a deadline sent on by a colleague was never seen.
 - `phone_apps` reports what was read since the last time, not what was written since. An app is read at night, hours after its messages came, so they were all skipped.

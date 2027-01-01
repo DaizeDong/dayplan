@@ -238,6 +238,13 @@ def cli(o, home, cfg):
         if o.verb == 'later': state['later'] = (days.now() + dt.timedelta(minutes=int(o.arg or 60))).isoformat()
         else: state['off'] = o.verb == 'off'
         save_text(f, json.dumps(state, ensure_ascii=False, indent=1)); print('ok'); return
+    if o.verb == 'ahead':
+        from . import threads
+        last = None
+        for day, at, _, title, text in threads.ahead(days.root, int(o.arg or 7)):
+            if day != last: print(f"{day:%m-%d} 周{WEEK[day.weekday()]}" + ('（过了）' if day < days.now().date() else '（今天）' if day == days.now().date() else '')); last = day
+            print(f"  {at + ' ' if at else ''}{title}" + ('（截止）' if threads.DATED.match(text)[2] == '前' else ''))
+        return
     if o.verb == 'show':
         for k in reversed(range(int(o.arg or 1))):
             x = d - dt.timedelta(days=k); p = days.load(x)
