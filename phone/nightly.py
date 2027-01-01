@@ -33,13 +33,14 @@ def due(cfg, state, now):
 
 def one(cfg, dev, package, folder):
     """Read one app and put it into the library. Returns a short result for the state file."""
-    row = apps.export(dev, folder, package)
+    wants = re.compile(health.WANTED) if package == 'com.xiaomi.wearable' else library.READERS.get(package, (0, None))[1]
+    row = apps.export(dev, folder, package, wants.pattern if wants else '')
     if not row['whole']: raise RuntimeError(row.get('said') or 'not whole')
     sealed = folder / f'{package}.sealed'
     if package == 'com.xiaomi.wearable':
         subprocess.run([sys.executable, '-X', 'utf8', health.__file__, '--home', cfg['home'], str(sealed)], check=True, timeout=180, stdin=subprocess.DEVNULL, capture_output=True); os.replace(folder / 'health_daily.csv', cfg['health_csv']); return 'health table'
-    if package not in library.READERS: return f"kept for a look, {row['kept'][0]} files"
-    wants = library.READERS[package][1]; n, fresh = library.add(package, {k: b for k, b in members(sealed, lambda k, s: wants.search(k))})
+    if not wants: return f"kept for a look, {row['kept'][0]} files"
+    n, fresh = library.add(package, {k: b for k, b in members(sealed, lambda k, s: wants.search(k))})
     if not n: raise RuntimeError('read, but no rows: the app may have changed its format')
     return f'{n} rows, {fresh} new'
 

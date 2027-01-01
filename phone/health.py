@@ -11,6 +11,9 @@ from unpack import members
 TABLES = ['hr_record', 'step_record', 'calorie_record', 'stress_record', 'spo2_record', 'sleep_segment', 'weight_item_record']
 
 
+WANTED = r'/(cn|us)/fitness_data(-wal)?$'
+
+
 def _open(blob_main, blob_wal):
     d = pathlib.Path(tempfile.mkdtemp()); (d / 'd').write_bytes(blob_main)
     if blob_wal: (d / 'd-wal').write_bytes(blob_wal)
@@ -19,7 +22,7 @@ def _open(blob_main, blob_wal):
 
 def regions(sealed_path):
     """{'cn'|'us': {table: [(time, value_json)]}} from one app export."""
-    want = re.compile(r'/(cn|us)/fitness_data(-wal)?$')
+    want = re.compile(WANTED)
     blobs = {}
     for name, b in members(sealed_path, lambda n, s: want.search(n)):
         m = want.search(name); region, is_wal = m.group(1), bool(m.group(2))

@@ -26,6 +26,7 @@
 
 ### Fixed
 
+- `phone_apps` reads big apps over Wi-Fi again. The backup service stops after five minutes, and pictures and films were sent along only to be dropped on the computer. The phone now sends just the files that are wanted, packed. An export that was cut off between two files no longer passes for a whole one.
 - A forwarded mail keeps what it passes on. Everything below "Forwarded message" was taken for a quoted reply and dropped, so a deadline sent on by a colleague was never seen.
 - `phone_apps` reports what was read since the last time, not what was written since. An app is read at night, hours after its messages came, so they were all skipped.
 - The `android_` sources fall back to the phone's Wi-Fi address, set as `wifi`, when no cable is in.
