@@ -144,6 +144,15 @@ python -X utf8 exam/improve.py try "What changed" "why"
 
 `try` lets the files on disk and the last commit sit the same questions side by side, twice, and takes the worse pass of each. It commits the files only when they are at least a tenth better and neither miss nor misrecord more. The steps handed to an agent are counted beside the load: handed as they should be, left undone, not an agent's to do, more than asked for.
 
+## Reminders And Mail
+
+Two tools live in their own directories and keep their own private companion repositories.
+
+| Directory | What it does |
+|---|---|
+| [schedule-reminder](schedule-reminder/README.md) | Keeps reminders, sends them when due, and holds `relay.py`, the one sender to Discord |
+| [email-monitor](email-monitor/README.md) | Watches mailboxes, sorts new mail and reports what matters |
+
 ## Limits
 
 - Tried on Windows only.

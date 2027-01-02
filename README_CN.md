@@ -144,6 +144,15 @@ python -X utf8 exam/improve.py try "改了什么" "为什么"
 
 `try` 让磁盘上的文件和上一次提交同场考同样的题，各考两遍，各取较差的一遍。至少好一成，漏提醒和记错都不增加，才会提交。交给代理的步骤另外数，不算进脑力分：该交的交了几步、漏了几步、不该交却交了几步、多交了几步。
 
+## 提醒和邮件
+
+两个工具各占一个目录，各用自己的私有配置仓。
+
+| 目录 | 做什么 |
+|---|---|
+| [schedule-reminder](schedule-reminder/README_CN.md) | 存提醒、到点发送，`relay.py` 是发往 Discord 的唯一出口 |
+| [email-monitor](email-monitor/README_CN.md) | 盯邮箱，给新邮件分类，重要的告诉你 |
+
 ## 局限
 
 - 只在 Windows 上试过。
