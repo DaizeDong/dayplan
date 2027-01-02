@@ -1,0 +1,22 @@
+{
+  "name": "schedule-reminder",
+  "version": "1.3.0",
+  "description": "Tracks todos, events and deadlines across sessions and sends due reminders to Discord. Use for “remind me on Friday”, “what’s still due?” or “帮我记个待办，到期在 Discord 提醒我”。",
+  "author": {
+    "name": "DaizeDong"
+  },
+  "homepage": "https://github.com/DaizeDong/schedule-reminder",
+  "license": "MIT",
+  "keywords": [
+    "scheduler",
+    "reminder",
+    "task-management",
+    "todo",
+    "sqlite",
+    "cli",
+    "discord",
+    "deadline-tracking",
+    "automation",
+    "skill"
+  ]
+}
