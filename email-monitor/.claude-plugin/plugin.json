@@ -1,0 +1,21 @@
+{
+  "name": "email-monitor",
+  "version": "3.2.0",
+  "description": "Monitors Gmail for important new mail, alerts you on Discord and helps draft replies for review. Use for “watch my inbox” or “有重要邮件就提醒我，帮我起草回复”。",
+  "author": {
+    "name": "DaizeDong"
+  },
+  "homepage": "https://github.com/DaizeDong/email-monitor",
+  "license": "MIT",
+  "keywords": [
+    "email",
+    "gmail",
+    "imap",
+    "inbox",
+    "classification",
+    "discord",
+    "automation",
+    "monitoring",
+    "skill"
+  ]
+}

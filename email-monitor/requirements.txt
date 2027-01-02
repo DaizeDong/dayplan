@@ -1,0 +1,14 @@
+# fleet_guards (the companion resolver) is installed editable from the local fleet-guards
+# checkout, not from here: pip install -e "$(git config --get fleet.guards)"
+
+# The configuration loader validates the companion against config.schema.json.
+jsonschema>=4.17
+
+# Installed llmcall owns model routing, timeout and fallback policy.
+# This source requires authorized repository access. For an approved host wheel,
+# use the alternate installation commands in README.md; do not use the PyPI namesake.
+llmcall @ git+https://github.com/DaizeDong/llmcall.git
+
+# zoneinfo reads the system tz database. Windows has none, and without it the due-date parser
+# falls back to a fixed offset that is wrong for half the year.
+tzdata; sys_platform == "win32"

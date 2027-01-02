@@ -1,0 +1,32 @@
+{
+  "schema_version": 1,
+  "creator_language": "zh-CN",
+  "selected": {
+    "alternatives.json": {
+      "why": "readers compare Gmail triage workflows and reply handling"
+    },
+    "ROADMAP.md": {
+      "why": "committed public work"
+    },
+    "DATA.md": {
+      "why": "users initialize, keep, move and restore the private companion",
+      "watch": [
+        "skills/email-monitor/scripts/em_runtime.py",
+        "skills/email-monitor/scripts/em_sweep.py"
+      ]
+    },
+    "docs/diagrams/": {
+      "why": "README embeds the workflow diagram",
+      "watch": [
+        "skills/email-monitor/scripts/em_tick.py"
+      ]
+    }
+  },
+  "pending": {
+    "SECURITY.md": {
+      "why": "handles Gmail app password references and mail access",
+      "until": "a real reporting route is confirmed"
+    }
+  },
+  "declined": {}
+}

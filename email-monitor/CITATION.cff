@@ -1,0 +1,20 @@
+cff-version: 1.2.0
+message: "If you use email-monitor, please cite it as below."
+title: email-monitor
+type: software
+authors:
+  - alias: DaizeDong
+abstract: "Unattended Gmail triage: incremental read-only IMAP watch, importance classification, redacted alerts, optional topic labels and task tracking, review-only reply drafts."
+version: "3.2.0"
+date-released: "2026-12-06"
+license: MIT
+repository-code: "https://github.com/DaizeDong/email-monitor"
+url: "https://github.com/DaizeDong/email-monitor"
+references:
+  - type: software
+    title: skill-smith
+    authors:
+      - alias: DaizeDong
+    license: MIT
+    repository-code: "https://github.com/DaizeDong/skill-smith"
+    url: "https://github.com/DaizeDong/skill-smith"

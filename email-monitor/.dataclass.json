@@ -1,0 +1,46 @@
+{
+  "_comment": [
+    "TOOL is public implementation and documentation.",
+    "DATA belongs in a PRIVATE Git companion, under version control; it is physically absent from this public tool."
+  ],
+  "_readme_diagrams": "TOOL: docs/diagrams/*.dot and *.png document the public workflow without runtime mail or account data.",
+  "data": [],
+  "_audited": "Public DATA sinks audited: heartbeat state/log, summary state, quality-review JSON, filter XML and pool CLI writes check their destinations once before effects. No source-tree fallback. Model-driven standalone review validates local-only policy before credential or mail access. Public CLI writes require an explicit checked database.",
+  "_data_note": [
+    "Heartbeat cursors, action ledgers, pending topic headers, summary ledgers and pool database resolve from the selected PRIVATE companion through layout.json; the log is machine-local.",
+    "Relative storage paths resolve from the companion, never cwd. Explicit CLI outputs and log destinations get the same path check: outside the public source tree.",
+    "em_runtime.private_path rejects destinations outside a Git worktree, in the source tree or behind filesystem aliases before credential or mail access. Normal and linked Git worktrees are supported. Repository visibility is not checked at runtime."
+  ],
+  "data_sealed": [
+    "rules/_personal_layer.json",
+    "data/**",
+    "state/**",
+    "*.state.json",
+    "*.db",
+    "*.log",
+    "registry.json",
+    "config.json",
+    "config/settings.json",
+    "config/rules.json",
+    "config/sender_map.json",
+    "config/sender-map.json",
+    "config/hooks/**",
+    "notes/**",
+    "config/taxonomy.md",
+    "config/templates/**",
+    ".skill-config.json",
+    "rules/**"
+  ],
+  "_data_sealed_note": [
+    "These paths can contain runtime DATA and must not exist in the public source repository.",
+    "The seal blocks forced adds as well as ordinary tracked files; gitignore alone is insufficient.",
+    "Sealed paths are not public examples and do not require schemas stored beside them."
+  ],
+  "fixture": [
+    "settings.json.example",
+    "rules.json.example",
+    "sender-map.json.example"
+  ],
+  "_data_home": "Selected PRIVATE companion, laid out by layout.json: configuration under config/ (config.schema.json), runtime DATA under data/; the log and writer lock in the machine-local root.",
+  "_fixture_note": "Synthetic configuration examples written by tools/make_fixtures.py from the examples and defaults in config.schema.json; never edited by hand."
+}

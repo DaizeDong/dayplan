@@ -1,0 +1,88 @@
+{
+  "checked": "2026-12-06",
+  "criteria": [
+    {
+      "id": "run",
+      "label": {
+        "en": "When It Checks Mail",
+        "zh-CN": "什么时候检查邮件"
+      }
+    },
+    {
+      "id": "review",
+      "label": {
+        "en": "What You Review",
+        "zh-CN": "你会看到什么"
+      }
+    }
+  ],
+  "projects": [
+    {
+      "name": "email-monitor",
+      "url": "skills/email-monitor/SKILL.md",
+      "self": true,
+      "values": {
+        "run": {
+          "en": "The scheduled task checks one or more Gmail inboxes over IMAP every five minutes",
+          "zh-CN": "定时任务每五分钟通过 IMAP 检查一个或多个 Gmail 收件箱"
+        },
+        "review": {
+          "en": "Discord alerts for selected priorities. Ask the calling session for a Gmail draft to review.",
+          "zh-CN": "指定优先级的邮件会触发 Discord 提醒。需要回复时，可以让当前会话起草，供你审阅。"
+        }
+      }
+    },
+    {
+      "name": "Claude Email Assistant",
+      "url": "https://github.com/marian-kamenistak/claude-email-assistant#how-it-works",
+      "values": {
+        "run": {
+          "en": "A macOS job runs on weekday mornings using the Google Workspace CLI",
+          "zh-CN": "macOS 定时任务在工作日早晨通过 Google Workspace CLI 检查邮箱"
+        },
+        "review": {
+          "en": "Prepares Gmail drafts for review and blocks calendar time to work through the inbox.",
+          "zh-CN": "准备 Gmail 回复草稿，并在日历上留出处理邮件的时间。"
+        }
+      }
+    },
+    {
+      "name": "email-triage",
+      "url": "https://github.com/ai-orchestrators/email-triage#what-you-get-after-one-setup-run",
+      "values": {
+        "run": {
+          "en": "Setup generates an on-demand skill for each Gmail or Outlook mailbox",
+          "zh-CN": "为每个 Gmail 或 Outlook 邮箱生成一个可按需运行的分拣技能"
+        },
+        "review": {
+          "en": "Groups mail by urgency and drafts replies for categories you select at setup.",
+          "zh-CN": "按紧急程度汇总邮件，只为设置时选定的类别起草回复。"
+        }
+      }
+    },
+    {
+      "name": "Claude Inbox Zero",
+      "url": "https://github.com/claireknorth/claude-inbox-zero#what-it-does",
+      "values": {
+        "run": {
+          "en": "Uses Claude’s Gmail connector on demand or with an optional schedule",
+          "zh-CN": "通过 Claude 的 Gmail 连接器按需检查，也可以设置定时任务"
+        },
+        "review": {
+          "en": "Summarizes threads and drafts replies in your voice. A weekly review compares drafts with sent mail.",
+          "zh-CN": "汇总会话，按你的口吻起草回复，每周对照草稿和实际发出的邮件。"
+        }
+      }
+    }
+  ],
+  "measured": [
+    {
+      "result": {
+        "en": "With the shipped example rules, the offline classifier returned `ACTION` for the VIP sender, `URGENT` for the sender with an override, and `NOISE` for the newsletter sender. All three inputs were synthetic.",
+        "zh-CN": "用仓库自带的示例规则离线分类，三个合成发件人分别得到以下结果：VIP 为 `ACTION`，单独指定优先级的发件人为 `URGENT`，订阅邮件的发件人为 `NOISE`。"
+      },
+      "date": "2026-12-06",
+      "evidence": "rules.json.example"
+    }
+  ]
+}
